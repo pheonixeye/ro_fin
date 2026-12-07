@@ -44,8 +44,14 @@ dependencies:
   sherpa_onnx: ^2.0.3
   record: ^7.2.0
 
+  # On-device GGUF inference. Phase 1 spike: the runtime is gated behind
+  # ROFIN_ENABLE_LLM_RUNTIME and is not used unless explicitly enabled.
+  fllama_cpp: ^1.4.0
+
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   vm_service: ^15.4.0

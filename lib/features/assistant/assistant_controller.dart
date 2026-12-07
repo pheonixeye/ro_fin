@@ -8,6 +8,7 @@ import '../../core/ai/assistant_settings.dart';
 import '../../core/ai/built_in_nlu_engine.dart';
 import '../../core/ai/financial_query_executor.dart';
 import '../../core/ai/local_ai_engine.dart';
+import '../../core/ai/llm/fllama_local_llm_runtime.dart';
 import '../../core/ai/local_llm_adapter.dart';
 import '../../core/ai/local_model_manager.dart';
 import '../../core/ai/offline_voice_service.dart';
@@ -138,8 +139,17 @@ final voiceSttBackendProvider = Provider<VoiceSttBackend>((ref) {
 });
 
 final localLlmRuntimeProvider = Provider<LocalLlmRuntime>((ref) {
-  final config = ref.watch(assistantConfigProvider);
-  return UnconfiguredLocalLlmRuntime(modelPath: config.localLlmModelPath);
+  final modelPath = ref.watch(
+    assistantConfigProvider.select((config) => config.localLlmModelPath),
+  );
+
+  if (kEnableFllamaRuntime && modelPath.isNotEmpty) {
+    final runtime = FllamaLocalLlmRuntime(modelPath: modelPath);
+    ref.onDispose(runtime.dispose);
+    return runtime;
+  }
+
+  return UnconfiguredLocalLlmRuntime(modelPath: modelPath);
 });
 
 final localAiEngineProvider = Provider<LocalAiEngine>((ref) {

@@ -1,0 +1,408 @@
+# Phase 1 — Local LLM runtime spike (conversation reference)
+
+- Date: 2026-12-08
+- Project: `rofin` (`/home/kz/Desktop/rofin-project/ro_fin`)
+- Branch: `master`
+- Scope: Phase 1 only — add a gated llama.cpp runtime for on-device testing.
+- Status: implemented, analyzer clean; on-device inference still needs a real
+  low-memory Android device and a GGUF model.
+
+## 1. Original objective
+
+Choose and validate a lightweight on-device LLM path for the Rofin assistant
+on Android devices with **3 GB RAM or less**.
+
+Hard requirements:
+
+- Android first.
+- Fully offline: no network calls for inference.
+- Bilingual Arabic/English financial commands.
+- Output must fit the app's existing command JSON schema.
+- Must fall back safely to the deterministic NLU engine.
+
+## 2. Runtime decision
+
+Chosen for the spike: **`fllama_cpp` 1.4.0**.
+
+Why:
+
+- Wraps llama.cpp and supports Android, iOS, macOS, Linux, Windows, and web.
+- Supports OpenAI-style chat requests with **JSON-schema-constrained output**
+  (`OpenAiRequest.jsonSchema`).
+- Uses native assets; no platform plugin registration needed.
+- Exposes request IDs, cancellation, timings, and model metadata.
+- Works with GGUF files, which the app already imports.
+
+Alternatives rejected for now:
+
+- `llama_cpp_dart`: mobile/macOS oriented; does not cover the desktop targets.
+- LiteRT / MediaPipe LLM: fewer small bilingual model choices and more work to
+  constrain the output schema.
+- Bundling a model in assets: product/distribution decision, not Phase 1.
+
+## 3. Model decision
+
+Primary target: **LFM2.5-350M Q4** (~219–229 MB GGUF).
+
+- Explicitly lists Arabic and English.
+- Marketed for edge devices and structured output / tool use.
+- Claims llama.cpp support and under-1-GB runtime memory.
+- Leaves credible headroom on a 3 GB phone.
+
+Fallback: **Qwen3-0.6B Q4_K_M** (~397 MB, Apache-2.0).
+
+- Better general multilingual quality, but borderline on 3 GB devices.
+- Requires thinking mode disabled (`enableThinking: false` / `/no_think`).
+
+Other candidates considered:
+
+| Model | Q4 file | Notes |
+| --- | --- | --- |
+| Gemma 3 270M IT QAT | ~253 MB | Small, but weak Arabic |
+| FunctionGemma 270M IT | ~253 MB | Strong function calling, English-centric |
+| Qwen2.5 0.5B Instruct | ~429–491 MB | Apache-2.0 fallback if Qwen3 is awkward |
+| Qwen3.5 0.8B | ~563 MB | Only for 4 GB+ devices |
+
+Licensing caveat: LFM2.5 uses the **LFM Open License v1.0**, which restricts
+commercial use above $10M annual revenue. Qwen3-0.6B is Apache-2.0 and is the
+safer default if that matters.
+
+## 4. Existing architecture findings
+
+The assistant already has a clean pluggable point:
+
+- `LocalLlmRuntime` in `lib/core/ai/local_llm_adapter.dart`
+  - `isReady`
+  - `loadedModelPath`
+  - `completeJson(systemPrompt, userInput)`
+- `UnconfiguredLocalLlmRuntime` always returns `null`.
+- `HybridLocalAiEngine` runs the deterministic NLU first and escalates only
+  for unknown commands or adds with confidence below 0.7.
+- `LocalLlmSchema.buildSystemPrompt` and `parseJsonResponse` already define the
+  command contract.
+- `LocalModelManager` imports model files into `rofin_models/llm/` but did not
+  execute them.
+
+Important gaps found before this phase:
+
+1. No runtime was wired in; attaching a `.gguf` did nothing.
+2. The STT worker stays loaded after transcription, competing with the LLM for
+   memory.
+3. The system prompt includes every space, account, and category; prefill cost
+   will dominate on a weak CPU.
+4. The hybrid escalation policy is narrow (unknown / low-confidence add only).
+5. No lifecycle manager, no single-flight guard, no idle unload.
+6. No device capability gate; settings could claim hybrid mode with no runtime.
+7. Model distribution and licensing are unresolved product decisions.
+
+## 5. Revised project structure (proposed, not part of Phase 1)
+
+The current `core/ai/` is flat and mixes parsing, execution, voice, storage,
+and runtime concerns. The recommended target is:
+
+```text
+lib/core/ai/
+  ai_models.dart
+  ai_providers.dart
+  nlu/
+  execution/
+  llm/
+    local_llm_runtime.dart
+    local_llm_schema.dart
+    hybrid_ai_engine.dart
+    local_llm_manager.dart
+    runtime/
+      fllama_local_llm_runtime.dart
+  voice/
+  settings/
+  storage/
+  device/
+lib/features/assistant/
+  assistant_screen.dart
+  assistant_controller.dart
+  assistant_state.dart
+  widgets/cards/
+test/ai/
+  ...
+tool/ai/
+  models.json
+  eval_runner.dart
+```
+
+Dependency rules:
+
+- `features/assistant` may import `core/ai`; never the reverse.
+- Only `llm/runtime/` imports `fllama_cpp`.
+- The manager owns lifecycle and serialization; the runtime owns inference.
+
+This refactor was **not** done in Phase 1 to keep the spike isolated.
+
+## 6. Evaluation of the original plan
+
+Overall: ~6/10 — technically sound direction, not yet an implementation plan.
+
+| Dimension | Rating | Assessment |
+| --- | --- | --- |
+| Model fit for 3 GB | 8/10 | Right size; Arabic quality unproven |
+| Runtime choice | 7/10 | Right family; no spike yet at the time |
+| Memory strategy | 6/10 | Correct diagnosis, missing lifecycle API |
+| Prompt/accuracy | 5/10 | Full catalog prompt and narrow escalation |
+| Evaluation plan | 6/10 | Good metrics, too few cases |
+| Distribution/licensing | 3/10 | Unresolved product blocker |
+| Structural readiness | 4/10 | Flat files and provider coupling |
+| Effort estimate | 5/10 | Runtime spike was the real unknown |
+
+The plan's strongest points were model class, runtime family, the STT memory
+diagnosis, and the built-in NLU fallback. Its weakest points were lifecycle,
+prompt size, escalation policy, model distribution, and licensing.
+
+## 7. Phase 1 implementation
+
+### Dependency
+
+`pubspec.yaml`:
+
+```yaml
+fllama_cpp: ^1.4.0
+integration_test:
+  sdk: flutter
+```
+
+### New files
+
+```text
+lib/core/ai/llm/
+  fllama_local_llm_runtime.dart
+  runtime_platform.dart
+  runtime_platform_io.dart
+  runtime_platform_stub.dart
+integration_test/
+  llm_runtime_spike_test.dart
+test/
+  llm_schema_test.dart
+```
+
+### Runtime behavior
+
+- `FllamaLocalLlmRuntime` implements `LocalLlmRuntime`.
+- `isReady` means "the file exists and the native backend is supported", not
+  "the model is currently loaded". This is required so the hybrid engine
+  escalates before the first load.
+- `completeJson` sends a system + user message to `fllamaChat`.
+- Output is constrained with `kRofinCommandJsonSchema` through
+  `OpenAiRequest.jsonSchema`.
+- Defaults for low-memory devices:
+  - context 1024
+  - max output 192 tokens
+  - CPU only (`numGpuLayers: 0`)
+  - temperature 0.1, top-p 0.9, repeat penalty 1.1
+  - 60-second request timeout
+- One inference at a time; concurrent calls return `null`.
+- Timeout and `dispose()` cancel the in-flight request.
+- Metrics:
+  - time to first token (cold run includes model load + prefill)
+  - total time
+  - prompt/completion tokens
+  - tokens/second
+  - RSS before/after and peak RSS
+  - error text
+
+### Feature flag
+
+The runtime is wired into `localLlmRuntimeProvider` but disabled by default:
+
+```sh
+fvm flutter run --dart-define=ROFIN_ENABLE_LLM_RUNTIME=true
+```
+
+With the flag off, the provider returns `UnconfiguredLocalLlmRuntime`, so the
+existing built-in NLU path is unchanged.
+
+### Important fllama API notes
+
+- `fllamaChat(OpenAiRequest, callback)` returns a request ID.
+- The callback receives the cumulative response, an OpenAI-style status chunk,
+  `done`, and an optional `FllamaError`.
+- `fllamaCancelInference(id)` cancels a request.
+- There is **no explicit unload API** in fllama 1.4.0. The model remains in
+  native memory for the process lifetime; `dispose()` only cancels work.
+- `OpenAiRequest.jsonSchema` is sent as `response_format: json_schema`.
+- The fllama JSON-schema-to-GBNF helper emits all object properties in order
+  and ignores `required`; the schema therefore lists every field explicitly.
+- `ProcessInfo.currentRss` / `maxRss` provide RSS on Android/Linux. Web is
+  gated out with a conditional import.
+
+## 8. How to run the spike
+
+1. Install the app on an arm64 Android device with 3 GB RAM or less.
+2. Build with the runtime flag:
+
+   ```sh
+   fvm flutter run \
+     --dart-define=ROFIN_ENABLE_LLM_RUNTIME=true \
+     -d <device-id>
+   ```
+
+3. Import the GGUF through Assistant settings.
+4. Select hybrid mode.
+5. Run the on-device integration test with an absolute model path:
+
+   ```sh
+   fvm flutter test integration_test/llm_runtime_spike_test.dart \
+     -d <device-id> \
+     --dart-define=ROFIN_LLM_MODEL_PATH=/absolute/path/to/model.gguf
+   ```
+
+The test runs one Arabic and one English command, prints cold/warm metrics,
+and asserts that the response parses into an `AiParsedCommand`.
+
+### Observed results (Linux desktop, LFM2.5-350M Q4_0)
+
+The runtime was also validated without the full app with:
+
+```sh
+LD_LIBRARY_PATH=build/native_assets/linux \
+fvm flutter test test/llm_runtime_smoke_test.dart \
+  --dart-define=ROFIN_LLM_MODEL_PATH=/path/to/LFM2.5-350M-Q4_0.gguf
+```
+
+Measured on this machine:
+
+| Run | TTFT | Total | Prompt tokens | Completion tokens | Tokens/s | RSS |
+| --- | --- | --- | --- | --- | --- | --- |
+| Cold | 2028 ms | 4501 ms | 785 | 135 | 54.2 | 132 MB → 621 MB (peak 620 MB) |
+| Warm | 1100 ms | 3324 ms | 513 | 124 | 55.3 | 622 MB |
+
+Both responses were schema-valid JSON and the existing parser accepted them.
+
+Important accuracy finding with the **current** system prompt:
+
+- Arabic "أضف 250 جنيه غداء اليوم" was classified as `income` instead of
+  `expense`; IDs were emitted as the literal word `"string"`; the parser fell
+  back to the active space / first account and dropped the category.
+- English "spent 80 EGP on coffee today" was also classified as `income`; the
+  note was reduced to `"spent"`.
+- A quick few-shot prompt experiment fixed the Arabic command completely and
+  fixed the English command except for `accountId: "cash"` instead of
+  `account_cash` (the parser falls back to the first account). This confirms
+  the runtime is viable and that prompt engineering is the main accuracy
+  lever.
+
+Android could not be built in this environment (no Android SDK). The Linux
+app integration test is blocked by a missing `libsecret-1` system package; the
+VM smoke test above avoids that by running the runtime directly.
+
+## 9. Acceptance criteria for Phase 1
+
+- The model loads on a real 3 GB device without an OOM kill.
+- At least one Arabic and one English command produce schema-valid JSON.
+- The existing parser accepts the output without crashing.
+- Cold time-to-first-token, tokens/second, and RSS are recorded.
+- Disabling the flag leaves the app behavior identical to the NLU-only build.
+- Failure paths (missing file, unsupported platform, timeout, native error)
+  return `null` and let the hybrid engine fall back.
+
+## 10. Known limitations / follow-ups
+
+- Android on-device metrics are still pending; the Linux desktop smoke test
+  validates the runtime, schema, and memory profile, but not the 3 GB Android
+  behavior.
+- No explicit native unload; Phase 2 needs an idle-unload strategy or a
+  process-level budget.
+- The provider recreates the runtime when the model path changes; a stable
+  manager is still needed.
+- Prompt pre-filtering is not implemented; the full catalog is still sent.
+- Escalation is still limited to unknown / low-confidence add commands.
+- Model distribution (bundled vs imported vs separate flavor) is unresolved.
+- LFM license threshold needs a product/legal decision.
+- The `fllama` bundled llama.cpp revision must be verified against LFM2.5.
+- `fllama_cpp` 1.4.0 ships prebuilt `android-arm`, `android-arm64`, and
+  `android-x64` libraries, so arm64 is covered. The remaining Android checks
+  are 16 KB page alignment and the minimum SDK level; gate the feature to
+  arm64 if a 32-bit device is too slow.
+- `test/ai_nlu_test.dart` has an unrelated, pre-existing date-range failure
+  for `'تقرير اخر 3 شهور'` on the current date; it is not caused by this
+  phase.
+- `test/assistant_widget_test.dart` has an unrelated, pre-existing failure at
+  `Saved to transactions` (the confirm tap saves the transaction but the
+  committed card is not found in time). It reproduces on a clean `HEAD`
+  worktree without this phase's changes, so it is not caused by the runtime.
+  The test process also lingers after the failure on both trees.
+
+## 11. Next-phase roadmap (Phase 2 discussion)
+
+The next phase per the original plan is **Phase 2 — lifecycle and capability**,
+but two Phase 1 items should be closed first, and a small "Phase 1.5" prompt fix
+should precede lifecycle work.
+
+### Before Phase 2
+
+1. **Real-device validation.** The Phase 1 acceptance criterion is still unmet:
+   run the spike on an arm64 Android device with 3 GB RAM or less and record
+   cold/warm TTFT, tokens/second, and RSS. If it OOMs or is unusably slow, the
+   Phase 2 thresholds — and possibly the model choice — change.
+2. **Prompt fix (Phase 1.5).** The runtime is mechanically sound but
+   semantically wrong with the current prompt: expenses are classified as
+   `income`, IDs come out as the literal word `"string"`, and notes are dropped.
+   The few-shot experiment fixed the Arabic command exactly and the English one
+   except for one ID (`accountId: "cash"` instead of `account_cash`). This is
+   cheap, shrinks the prompt from 785 to ~490 tokens, and makes Phase 2 tuning
+   meaningful. Do it before lifecycle work.
+
+### Phase 2 scope
+
+| Area | Work |
+| --- | --- |
+| **Stable manager** | A single `LocalLlmManager` owning the runtime instead of recreating it in the provider. One instance per process, explicit model-path changes, single-flight/queue policy at the manager level. |
+| **Memory / capability gate** | Read total and available RAM (e.g. `/proc/meminfo` or `ActivityManager`), check ABI (arm64) and free storage. Skip LLM escalation when available memory is below a safe floor; surface a clear "not enough memory" state. |
+| **STT worker release** | Dispose the sherpa STT worker after transcription (or after an idle timeout) and recreate it on the next mic tap. On a 3 GB phone the STT and LLM models must not stay resident together. |
+| **Model validation** | Check GGUF magic bytes and minimum size before accepting an imported file; detect a deleted/moved model on startup and fall back to NLU with a config warning. |
+| **Settings truthfulness** | The UI currently allows "hybrid" even when the runtime is flag-disabled, the model is missing, or the device is unsupported. Add an availability state (`disabled by build`, `no model`, `unsupported device`, `low memory`, `ready`) and show it in the assistant settings sheet. |
+| **Diagnostics** | Keep the last `LlmRuntimeMetrics` (TTFT, tokens/second, RSS, error) and show them in a developer/diagnostics section so device results do not require adb log scraping. |
+| **Tests** | Manager unit tests with a fake runtime and fake capability probes; widget tests for the availability states. |
+
+### Key decision: there is no unload API
+
+`fllama` 1.4.0 has **no unload API** — native model memory stays for the
+process lifetime. So "idle unload" is not really implementable in-process. The
+realistic options are:
+
+- **Accept residency** for a 350M Q4 model (~220 MB weights, ~620 MB total RSS
+  observed), combined with lazy load, the memory gate, and STT release.
+  Recommended.
+- Fork/patch fllama to expose `llama_model_free`, or run inference in a separate
+  process. Both are much larger efforts and probably unnecessary at this model
+  size.
+
+Phase 2 should document that choice rather than pretend unload exists.
+
+### Later phases
+
+- **Phase 3 — accuracy.** Compact/pre-filtered catalog prompt, few-shot
+  Arabic/English examples, explicit ID grounding, tuned escalation policy, then
+  a 150–200 case golden set comparing LFM2.5-350M vs Qwen3-0.6B on field
+  accuracy, JSON validity, p95 latency, and RSS.
+- **Phase 4 — productization.** Model distribution (bundle vs user import vs
+  asset pack), LFM vs Apache-2.0 licensing decision, APK size/ABI/16 KB page
+  alignment, arm64 gating, and low-memory UX.
+
+### Recommended order
+
+1. On-device Phase 1 validation.
+2. Phase 1.5 prompt fix and re-measure on desktop.
+3. Phase 2 lifecycle/capability.
+4. Phase 3 golden-set evaluation.
+5. Phase 4 productization.
+
+## 12. Commit message for this phase
+
+```text
+feat(ai): add gated fllama local LLM runtime spike
+
+- add fllama_cpp and an FllamaLocalLlmRuntime behind the
+  ROFIN_ENABLE_LLM_RUNTIME dart-define
+- constrain assistant output with the bilingual command JSON schema
+- record cold/warm time-to-first-token, tokens/sec, and RSS for 3 GB testing
+- add a VM smoke test plus an on-device Arabic/English spike test
+- document the runtime/model decisions and the prompt accuracy gap
+```
