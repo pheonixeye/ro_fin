@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models/enums.dart';
@@ -73,7 +74,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.reports)),
+      appBar: AppBar(
+        title: Text(l10n.reports),
+        actions: <Widget>[
+          IconButton(
+            tooltip: l10n.assistantTitle,
+            onPressed: () => context.go('/assistant'),
+            icon: const Icon(Icons.mic_none_outlined),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
         children: <Widget>[

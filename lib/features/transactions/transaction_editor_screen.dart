@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/ai/ai_models.dart';
 import '../../core/models/category.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/space.dart';
@@ -22,10 +23,12 @@ class TransactionEditorScreen extends ConsumerStatefulWidget {
     super.key,
     this.txnId,
     this.initialType = TxnType.expense,
+    this.initialDraft,
   });
 
   final String? txnId;
   final TxnType initialType;
+  final AiTransactionDraft? initialDraft;
 
   @override
   ConsumerState<TransactionEditorScreen> createState() =>
@@ -82,6 +85,25 @@ class _TransactionEditorScreenState
         _currencyCode,
       );
       _noteController.text = existing.note;
+    } else if (widget.initialDraft != null) {
+      final draft = widget.initialDraft!;
+      _type = draft.type;
+      _spaceId = draft.spaceId ??
+          (settings.activeSpaceId == 'all'
+              ? (spaces.isNotEmpty ? spaces.first.id : 'space_personal')
+              : settings.activeSpaceId);
+      _accountId = draft.accountId ??
+          (accounts.isNotEmpty ? accounts.first.id : null);
+      _toAccountId = draft.toAccountId;
+      _categoryId = draft.categoryId ?? '';
+      _date = parseDateKey(draft.dateKey);
+      if (draft.amountMinor != null && draft.amountMinor! > 0) {
+        _amountController.text = amountToInput(
+          draft.amountMinor!,
+          _currencyCode,
+        );
+      }
+      _noteController.text = draft.note;
     } else {
       _type = widget.initialType;
       _spaceId = settings.activeSpaceId == 'all'

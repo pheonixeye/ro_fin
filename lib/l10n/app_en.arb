@@ -479,5 +479,82 @@
         "type": "int"
       }
     }
-  }
+  },
+  "assistant": "Assistant",
+  "assistantTitle": "Local AI Assistant",
+  "assistantOfflineBadge": "100% Offline",
+  "assistantSubtitle": "Speak or type orders to add, delete, query, or report on your finances — all on this device.",
+  "assistantInputHint": "Ask or say a financial command…",
+  "assistantSend": "Send",
+  "assistantMicStart": "Speak command",
+  "assistantMicStop": "Stop & transcribe",
+  "assistantListening": "Listening… tap to finish",
+  "assistantTranscribing": "Transcribing offline…",
+  "assistantVoiceReady": "Offline voice ready",
+  "assistantVoiceNotSet": "Voice model not attached",
+  "assistantVoiceSetupHint": "Attach an offline Whisper/ONNX speech model from device storage to use voice commands, or type below anytime.",
+  "assistantSetupVoice": "Setup voice & AI",
+  "assistantClearChat": "Clear chat",
+  "assistantExamplesTitle": "Try saying or typing",
+  "assistantConfirmSave": "Confirm & save",
+  "assistantEditForm": "Edit in form",
+  "assistantSavedConfirmed": "Saved to transactions",
+  "assistantUndo": "Undo",
+  "assistantUndone": "Action undone",
+  "assistantCancelled": "Cancelled",
+  "assistantDeleteSelected": "Delete selected",
+  "assistantDeletedConfirmed": "{count, plural, =1{Deleted 1 transaction} other{Deleted {count} transactions}}",
+  "@assistantDeletedConfirmed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantRestored": "Restored deleted transactions",
+  "assistantNoMatches": "No matching transactions found.",
+  "assistantBreakdown": "Breakdown",
+  "assistantMatchingTransactions": "Matching transactions",
+  "assistantBySpace": "Personal vs Business",
+  "assistantSavingsMargin": "Savings rate",
+  "assistantShareReport": "Share summary",
+  "assistantReportShared": "Report summary exported",
+  "assistantCountLabel": "Count",
+  "assistantAverageLabel": "Average",
+  "assistantMaxLabel": "Highest",
+  "assistantMinLabel": "Lowest",
+  "assistantSettingsTitle": "Local AI & Voice Models",
+  "assistantEngineMode": "AI translation engine",
+  "assistantEngineBuiltIn": "Built-in Financial NLU",
+  "assistantEngineBuiltInHint": "Instant, deterministic Arabic & English parsing with zero extra files.",
+  "assistantEngineHybrid": "Hybrid (NLU + Local LLM)",
+  "assistantEngineHybridHint": "Uses built-in NLU first and delegates complex commands to a local GGUF/TFLite model.",
+  "assistantSttSection": "Embedded Offline Speech (sherpa-onnx)",
+  "assistantSttModelType": "Speech model format",
+  "assistantSttLanguage": "Voice language",
+  "assistantLangAuto": "Auto (AR / EN)",
+  "assistantImportFolder": "Pick model folder",
+  "assistantImportWhisper": "Pick Whisper files (encoder, decoder, tokens)",
+  "assistantImportSingle": "Pick ONNX model + tokens",
+  "assistantClearModel": "Remove speech model",
+  "assistantModelImported": "Offline speech model loaded",
+  "assistantModelImportFailed": "Could not find valid ONNX + tokens.txt files",
+  "assistantLlmSection": "Optional Local LLM Model",
+  "assistantPickLlmFile": "Attach local model (.gguf / .tflite)",
+  "assistantLlmAttached": "Local model file attached",
+  "assistantLlmNotAttached": "No local LLM file attached (using Built-in NLU)",
+  "assistantMicPermissionDenied": "Microphone permission is required for voice commands.",
+  "assistantRecordingTooShort": "Recording was too short. Hold or speak a little longer.",
+  "assistantNoSpeechDetected": "Could not recognize any speech. Try speaking clearly or typing.",
+  "assistantSttError": "Offline voice error: {details}",
+  "@assistantSttError": {
+    "placeholders": {
+      "details": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantSettingsTile": "Local AI & voice",
+  "assistantSettingsTileHint": "Configure offline speech models and local AI engine.",
+  "assistantInvalidDraftAmount": "Enter a valid positive amount before saving."
 }

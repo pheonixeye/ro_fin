@@ -1,0 +1,145 @@
+import 'dart:io';
+
+import 'package:hive_ce/hive.dart';
+
+import '../utils/map_utils.dart';
+import 'ai_models.dart';
+
+enum OfflineSttModelType {
+  whisper('whisper'),
+  senseVoice('sense_voice'),
+  paraformer('paraformer');
+
+  const OfflineSttModelType(this.code);
+
+  final String code;
+
+  static OfflineSttModelType fromCode(String? code) {
+    return values.firstWhere(
+      (value) => value.code == code,
+      orElse: () => OfflineSttModelType.whisper,
+    );
+  }
+}
+
+class AssistantConfig {
+  const AssistantConfig({
+    this.engineMode = AiEngineMode.builtInNlu,
+    this.sttModelType = OfflineSttModelType.whisper,
+    this.sttEncoderPath = '',
+    this.sttDecoderPath = '',
+    this.sttSingleModelPath = '',
+    this.sttTokensPath = '',
+    this.sttLanguage = '',
+    this.localLlmModelPath = '',
+  });
+
+  final AiEngineMode engineMode;
+  final OfflineSttModelType sttModelType;
+  final String sttEncoderPath;
+  final String sttDecoderPath;
+  final String sttSingleModelPath;
+  final String sttTokensPath;
+  final String sttLanguage;
+  final String localLlmModelPath;
+
+  bool get hasConfiguredSttFiles {
+    if (sttTokensPath.isEmpty || !File(sttTokensPath).existsSync()) {
+      return false;
+    }
+    return switch (sttModelType) {
+      OfflineSttModelType.whisper => sttEncoderPath.isNotEmpty &&
+          sttDecoderPath.isNotEmpty &&
+          File(sttEncoderPath).existsSync() &&
+          File(sttDecoderPath).existsSync(),
+      OfflineSttModelType.senseVoice ||
+      OfflineSttModelType.paraformer =>
+        sttSingleModelPath.isNotEmpty &&
+            File(sttSingleModelPath).existsSync(),
+    };
+  }
+
+  bool get hasConfiguredLlmFile =>
+      localLlmModelPath.isNotEmpty && File(localLlmModelPath).existsSync();
+
+  String get sttSignature => [
+        sttModelType.code,
+        sttEncoderPath,
+        sttDecoderPath,
+        sttSingleModelPath,
+        sttTokensPath,
+        sttLanguage,
+      ].join('|');
+
+  Map<String, dynamic> toMap() => <String, dynamic>{
+        'engineMode': engineMode.code,
+        'sttModelType': sttModelType.code,
+        'sttEncoderPath': sttEncoderPath,
+        'sttDecoderPath': sttDecoderPath,
+        'sttSingleModelPath': sttSingleModelPath,
+        'sttTokensPath': sttTokensPath,
+        'sttLanguage': sttLanguage,
+        'localLlmModelPath': localLlmModelPath,
+      };
+
+  factory AssistantConfig.fromMap(Map<String, dynamic> map) {
+    return AssistantConfig(
+      engineMode: AiEngineMode.fromCode(readString(map, 'engineMode')),
+      sttModelType: OfflineSttModelType.fromCode(
+        readString(map, 'sttModelType'),
+      ),
+      sttEncoderPath: readString(map, 'sttEncoderPath'),
+      sttDecoderPath: readString(map, 'sttDecoderPath'),
+      sttSingleModelPath: readString(map, 'sttSingleModelPath'),
+      sttTokensPath: readString(map, 'sttTokensPath'),
+      sttLanguage: readString(map, 'sttLanguage'),
+      localLlmModelPath: readString(map, 'localLlmModelPath'),
+    );
+  }
+
+  AssistantConfig copyWith({
+    AiEngineMode? engineMode,
+    OfflineSttModelType? sttModelType,
+    String? sttEncoderPath,
+    String? sttDecoderPath,
+    String? sttSingleModelPath,
+    String? sttTokensPath,
+    String? sttLanguage,
+    String? localLlmModelPath,
+  }) {
+    return AssistantConfig(
+      engineMode: engineMode ?? this.engineMode,
+      sttModelType: sttModelType ?? this.sttModelType,
+      sttEncoderPath: sttEncoderPath ?? this.sttEncoderPath,
+      sttDecoderPath: sttDecoderPath ?? this.sttDecoderPath,
+      sttSingleModelPath: sttSingleModelPath ?? this.sttSingleModelPath,
+      sttTokensPath: sttTokensPath ?? this.sttTokensPath,
+      sttLanguage: sttLanguage ?? this.sttLanguage,
+      localLlmModelPath: localLlmModelPath ?? this.localLlmModelPath,
+    );
+  }
+}
+
+class AssistantConfigRepository {
+  AssistantConfigRepository(this.box);
+
+  static const String configKey = 'assistant_config';
+
+  final Box<dynamic> box;
+
+  AssistantConfig load() {
+    final raw = box.get(configKey);
+    if (raw == null) {
+      return const AssistantConfig();
+    }
+    try {
+      return AssistantConfig.fromMap(normalizeMap(raw));
+    } catch (_) {
+      return const AssistantConfig();
+    }
+  }
+
+  Future<void> save(AssistantConfig config) {
+    return box.put(configKey, config.toMap());
+  }
+}

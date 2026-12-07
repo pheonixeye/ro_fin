@@ -18,7 +18,7 @@ class AppShell extends StatelessWidget {
 
     return Scaffold(
       body: navigationShell,
-      floatingActionButton: index == 3
+      floatingActionButton: (index == 2 || index == 4)
           ? null
           : FloatingActionButton.extended(
               onPressed: () => context.push('/transaction/new'),
@@ -51,6 +51,11 @@ class AppShell extends StatelessWidget {
               icon: const Icon(Icons.receipt_long_outlined),
               selectedIcon: const Icon(Icons.receipt_long),
               label: l10n.transactions,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.auto_awesome_outlined),
+              selectedIcon: const Icon(Icons.auto_awesome),
+              label: l10n.assistant,
             ),
             NavigationDestination(
               icon: const Icon(Icons.insights_outlined),

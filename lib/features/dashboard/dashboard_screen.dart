@@ -65,6 +65,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ],
         ),
         actions: <Widget>[
+          IconButton(
+            tooltip: l10n.assistantTitle,
+            onPressed: () => context.go('/assistant'),
+            icon: const Icon(Icons.mic_none_outlined),
+          ),
           if (settings.lockEnabled)
             IconButton(
               tooltip: l10n.lockNow,

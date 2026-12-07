@@ -111,6 +111,11 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         title: Text(l10n.transactions),
         actions: <Widget>[
           IconButton(
+            tooltip: l10n.assistantTitle,
+            onPressed: () => context.go('/assistant'),
+            icon: const Icon(Icons.mic_none_outlined),
+          ),
+          IconButton(
             tooltip: l10n.reports,
             onPressed: () => context.go('/reports'),
             icon: const Icon(Icons.insights_outlined),

@@ -1215,4 +1215,215 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get licenses => 'Open source licenses';
+
+  @override
+  String get assistant => 'Assistant';
+
+  @override
+  String get assistantTitle => 'Local AI Assistant';
+
+  @override
+  String get assistantOfflineBadge => '100% Offline';
+
+  @override
+  String get assistantSubtitle =>
+      'Speak or type orders to add, delete, query, or report on your finances — all on this device.';
+
+  @override
+  String get assistantInputHint => 'Ask or say a financial command…';
+
+  @override
+  String get assistantSend => 'Send';
+
+  @override
+  String get assistantMicStart => 'Speak command';
+
+  @override
+  String get assistantMicStop => 'Stop & transcribe';
+
+  @override
+  String get assistantListening => 'Listening… tap to finish';
+
+  @override
+  String get assistantTranscribing => 'Transcribing offline…';
+
+  @override
+  String get assistantVoiceReady => 'Offline voice ready';
+
+  @override
+  String get assistantVoiceNotSet => 'Voice model not attached';
+
+  @override
+  String get assistantVoiceSetupHint =>
+      'Attach an offline Whisper/ONNX speech model from device storage to use voice commands, or type below anytime.';
+
+  @override
+  String get assistantSetupVoice => 'Setup voice & AI';
+
+  @override
+  String get assistantClearChat => 'Clear chat';
+
+  @override
+  String get assistantExamplesTitle => 'Try saying or typing';
+
+  @override
+  String get assistantConfirmSave => 'Confirm & save';
+
+  @override
+  String get assistantEditForm => 'Edit in form';
+
+  @override
+  String get assistantSavedConfirmed => 'Saved to transactions';
+
+  @override
+  String get assistantUndo => 'Undo';
+
+  @override
+  String get assistantUndone => 'Action undone';
+
+  @override
+  String get assistantCancelled => 'Cancelled';
+
+  @override
+  String get assistantDeleteSelected => 'Delete selected';
+
+  @override
+  String assistantDeletedConfirmed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deleted $count transactions',
+      one: 'Deleted 1 transaction',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get assistantRestored => 'Restored deleted transactions';
+
+  @override
+  String get assistantNoMatches => 'No matching transactions found.';
+
+  @override
+  String get assistantBreakdown => 'Breakdown';
+
+  @override
+  String get assistantMatchingTransactions => 'Matching transactions';
+
+  @override
+  String get assistantBySpace => 'Personal vs Business';
+
+  @override
+  String get assistantSavingsMargin => 'Savings rate';
+
+  @override
+  String get assistantShareReport => 'Share summary';
+
+  @override
+  String get assistantReportShared => 'Report summary exported';
+
+  @override
+  String get assistantCountLabel => 'Count';
+
+  @override
+  String get assistantAverageLabel => 'Average';
+
+  @override
+  String get assistantMaxLabel => 'Highest';
+
+  @override
+  String get assistantMinLabel => 'Lowest';
+
+  @override
+  String get assistantSettingsTitle => 'Local AI & Voice Models';
+
+  @override
+  String get assistantEngineMode => 'AI translation engine';
+
+  @override
+  String get assistantEngineBuiltIn => 'Built-in Financial NLU';
+
+  @override
+  String get assistantEngineBuiltInHint =>
+      'Instant, deterministic Arabic & English parsing with zero extra files.';
+
+  @override
+  String get assistantEngineHybrid => 'Hybrid (NLU + Local LLM)';
+
+  @override
+  String get assistantEngineHybridHint =>
+      'Uses built-in NLU first and delegates complex commands to a local GGUF/TFLite model.';
+
+  @override
+  String get assistantSttSection => 'Embedded Offline Speech (sherpa-onnx)';
+
+  @override
+  String get assistantSttModelType => 'Speech model format';
+
+  @override
+  String get assistantSttLanguage => 'Voice language';
+
+  @override
+  String get assistantLangAuto => 'Auto (AR / EN)';
+
+  @override
+  String get assistantImportFolder => 'Pick model folder';
+
+  @override
+  String get assistantImportWhisper =>
+      'Pick Whisper files (encoder, decoder, tokens)';
+
+  @override
+  String get assistantImportSingle => 'Pick ONNX model + tokens';
+
+  @override
+  String get assistantClearModel => 'Remove speech model';
+
+  @override
+  String get assistantModelImported => 'Offline speech model loaded';
+
+  @override
+  String get assistantModelImportFailed =>
+      'Could not find valid ONNX + tokens.txt files';
+
+  @override
+  String get assistantLlmSection => 'Optional Local LLM Model';
+
+  @override
+  String get assistantPickLlmFile => 'Attach local model (.gguf / .tflite)';
+
+  @override
+  String get assistantLlmAttached => 'Local model file attached';
+
+  @override
+  String get assistantLlmNotAttached =>
+      'No local LLM file attached (using Built-in NLU)';
+
+  @override
+  String get assistantMicPermissionDenied =>
+      'Microphone permission is required for voice commands.';
+
+  @override
+  String get assistantRecordingTooShort =>
+      'Recording was too short. Hold or speak a little longer.';
+
+  @override
+  String get assistantNoSpeechDetected =>
+      'Could not recognize any speech. Try speaking clearly or typing.';
+
+  @override
+  String assistantSttError(String details) {
+    return 'Offline voice error: $details';
+  }
+
+  @override
+  String get assistantSettingsTile => 'Local AI & voice';
+
+  @override
+  String get assistantSettingsTileHint =>
+      'Configure offline speech models and local AI engine.';
+
+  @override
+  String get assistantInvalidDraftAmount =>
+      'Enter a valid positive amount before saving.';
 }

@@ -12,6 +12,7 @@ import '../../core/utils/digits.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/widgets/common.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../assistant/assistant_settings_sheet.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -602,6 +603,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           Card(
             child: Column(
               children: <Widget>[
+                ListTile(
+                  leading: const Icon(Icons.auto_awesome_outlined),
+                  title: Text(l10n.assistantSettingsTile),
+                  subtitle: Text(
+                    l10n.assistantSettingsTileHint,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => showAssistantSettingsSheet(context),
+                ),
+                _divider(theme),
                 ListTile(
                   leading: const Icon(Icons.cloud_off_outlined),
                   title: Text(l10n.backupAndRestore),

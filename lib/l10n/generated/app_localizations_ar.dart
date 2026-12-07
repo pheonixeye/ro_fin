@@ -1207,4 +1207,215 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get licenses => 'تراخيص المصادر المفتوحة';
+
+  @override
+  String get assistant => 'المساعد';
+
+  @override
+  String get assistantTitle => 'المساعد الذكي المحلي';
+
+  @override
+  String get assistantOfflineBadge => 'محلي ١٠٠٪';
+
+  @override
+  String get assistantSubtitle =>
+      'تحدث أو اكتب أوامر لإضافة أو حذف أو حساب أو استخراج تقارير لمعاملاتك — بالكامل على جهازك.';
+
+  @override
+  String get assistantInputHint => 'اسأل أو قل أمراً مالياً…';
+
+  @override
+  String get assistantSend => 'إرسال';
+
+  @override
+  String get assistantMicStart => 'أمر صوتي';
+
+  @override
+  String get assistantMicStop => 'إيقاف وتحويل';
+
+  @override
+  String get assistantListening => 'جارٍ الاستماع… اضغط للإيقاف';
+
+  @override
+  String get assistantTranscribing => 'جارٍ التحويل محلياً…';
+
+  @override
+  String get assistantVoiceReady => 'الصوت المحلي جاهز';
+
+  @override
+  String get assistantVoiceNotSet => 'نموذج الصوت غير مرفق';
+
+  @override
+  String get assistantVoiceSetupHint =>
+      'أرفق نموذج تعرف صوتي محلي (Whisper/ONNX) من ذاكرة الجهاز لاستخدام الأوامر الصوتية، أو اكتب أدناه في أي وقت.';
+
+  @override
+  String get assistantSetupVoice => 'إعداد الصوت والذكاء';
+
+  @override
+  String get assistantClearChat => 'مسح المحادثة';
+
+  @override
+  String get assistantExamplesTitle => 'جرّب أن تقول أو تكتب';
+
+  @override
+  String get assistantConfirmSave => 'تأكيد وحفظ';
+
+  @override
+  String get assistantEditForm => 'تعديل في النموذج';
+
+  @override
+  String get assistantSavedConfirmed => 'تم الحفظ في المعاملات';
+
+  @override
+  String get assistantUndo => 'تراجع';
+
+  @override
+  String get assistantUndone => 'تم التراجع';
+
+  @override
+  String get assistantCancelled => 'تم الإلغاء';
+
+  @override
+  String get assistantDeleteSelected => 'حذف المحدد';
+
+  @override
+  String assistantDeletedConfirmed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم حذف $count معاملات',
+      one: 'تم حذف معاملة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get assistantRestored => 'تمت استعادة المعاملات المحذوفة';
+
+  @override
+  String get assistantNoMatches => 'لم يتم العثور على معاملات مطابقة.';
+
+  @override
+  String get assistantBreakdown => 'التفصيل';
+
+  @override
+  String get assistantMatchingTransactions => 'المعاملات المطابقة';
+
+  @override
+  String get assistantBySpace => 'الشخصي مقابل العمل';
+
+  @override
+  String get assistantSavingsMargin => 'نسبة الادخار';
+
+  @override
+  String get assistantShareReport => 'مشاركة الملخص';
+
+  @override
+  String get assistantReportShared => 'تم تصدير ملخص التقرير';
+
+  @override
+  String get assistantCountLabel => 'العدد';
+
+  @override
+  String get assistantAverageLabel => 'المتوسط';
+
+  @override
+  String get assistantMaxLabel => 'الأعلى';
+
+  @override
+  String get assistantMinLabel => 'الأقل';
+
+  @override
+  String get assistantSettingsTitle => 'الذكاء المحلي ونماذج الصوت';
+
+  @override
+  String get assistantEngineMode => 'محرك الفهم المالي';
+
+  @override
+  String get assistantEngineBuiltIn => 'محرك الفهم المالي المدمج';
+
+  @override
+  String get assistantEngineBuiltInHint =>
+      'تحليل فوري ودقيق للعربية والإنجليزية دون ملفات إضافية.';
+
+  @override
+  String get assistantEngineHybrid => 'هجين (محرك مدمج + نموذج محلي)';
+
+  @override
+  String get assistantEngineHybridHint =>
+      'يستخدم المحرك المدمج أولاً ويستعين بنموذج محلي (GGUF/TFLite) للأوامر المركبة.';
+
+  @override
+  String get assistantSttSection => 'التعرف الصوتي المحلي المدمج (sherpa-onnx)';
+
+  @override
+  String get assistantSttModelType => 'صيغة نموذج الصوت';
+
+  @override
+  String get assistantSttLanguage => 'لغة الصوت';
+
+  @override
+  String get assistantLangAuto => 'تلقائي (عربي / إنجليزي)';
+
+  @override
+  String get assistantImportFolder => 'اختر مجلد النموذج';
+
+  @override
+  String get assistantImportWhisper =>
+      'اختر ملفات Whisper (encoder, decoder, tokens)';
+
+  @override
+  String get assistantImportSingle => 'اختر نموذج ONNX + tokens';
+
+  @override
+  String get assistantClearModel => 'إزالة نموذج الصوت';
+
+  @override
+  String get assistantModelImported => 'تم تحميل نموذج الصوت المحلي';
+
+  @override
+  String get assistantModelImportFailed =>
+      'تعذر العثور على ملفات ONNX و tokens.txt صالحة';
+
+  @override
+  String get assistantLlmSection => 'نموذج لغة محلي اختياري';
+
+  @override
+  String get assistantPickLlmFile => 'إرفاق نموذج محلي (.gguf / .tflite)';
+
+  @override
+  String get assistantLlmAttached => 'تم إرفاق ملف نموذج محلي';
+
+  @override
+  String get assistantLlmNotAttached =>
+      'لا يوجد نموذج محلي مرفق (يعمل بالمحرك المدمج)';
+
+  @override
+  String get assistantMicPermissionDenied =>
+      'يلزم إذن الميكروفون لاستخدام الأوامر الصوتية.';
+
+  @override
+  String get assistantRecordingTooShort =>
+      'التسجيل قصير جداً. تحدث لفترة أطول قليلاً.';
+
+  @override
+  String get assistantNoSpeechDetected =>
+      'لم يتم التعرف على كلام. حاول التحدث بوضوح أو الكتابة.';
+
+  @override
+  String assistantSttError(String details) {
+    return 'خطأ الصوت المحلي: $details';
+  }
+
+  @override
+  String get assistantSettingsTile => 'الذكاء المحلي والصوت';
+
+  @override
+  String get assistantSettingsTileHint =>
+      'إعداد نماذج الصوت المحلية ومحرك الذكاء الاصطناعي.';
+
+  @override
+  String get assistantInvalidDraftAmount =>
+      'أدخل مبلغاً موجباً صالحاً قبل الحفظ.';
 }

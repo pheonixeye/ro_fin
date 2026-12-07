@@ -2269,6 +2269,384 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open source licenses'**
   String get licenses;
+
+  /// No description provided for @assistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant'**
+  String get assistant;
+
+  /// No description provided for @assistantTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local AI Assistant'**
+  String get assistantTitle;
+
+  /// No description provided for @assistantOfflineBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'100% Offline'**
+  String get assistantOfflineBadge;
+
+  /// No description provided for @assistantSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak or type orders to add, delete, query, or report on your finances — all on this device.'**
+  String get assistantSubtitle;
+
+  /// No description provided for @assistantInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask or say a financial command…'**
+  String get assistantInputHint;
+
+  /// No description provided for @assistantSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get assistantSend;
+
+  /// No description provided for @assistantMicStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak command'**
+  String get assistantMicStart;
+
+  /// No description provided for @assistantMicStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop & transcribe'**
+  String get assistantMicStop;
+
+  /// No description provided for @assistantListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening… tap to finish'**
+  String get assistantListening;
+
+  /// No description provided for @assistantTranscribing.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribing offline…'**
+  String get assistantTranscribing;
+
+  /// No description provided for @assistantVoiceReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline voice ready'**
+  String get assistantVoiceReady;
+
+  /// No description provided for @assistantVoiceNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice model not attached'**
+  String get assistantVoiceNotSet;
+
+  /// No description provided for @assistantVoiceSetupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach an offline Whisper/ONNX speech model from device storage to use voice commands, or type below anytime.'**
+  String get assistantVoiceSetupHint;
+
+  /// No description provided for @assistantSetupVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Setup voice & AI'**
+  String get assistantSetupVoice;
+
+  /// No description provided for @assistantClearChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear chat'**
+  String get assistantClearChat;
+
+  /// No description provided for @assistantExamplesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Try saying or typing'**
+  String get assistantExamplesTitle;
+
+  /// No description provided for @assistantConfirmSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm & save'**
+  String get assistantConfirmSave;
+
+  /// No description provided for @assistantEditForm.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit in form'**
+  String get assistantEditForm;
+
+  /// No description provided for @assistantSavedConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to transactions'**
+  String get assistantSavedConfirmed;
+
+  /// No description provided for @assistantUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get assistantUndo;
+
+  /// No description provided for @assistantUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'Action undone'**
+  String get assistantUndone;
+
+  /// No description provided for @assistantCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get assistantCancelled;
+
+  /// No description provided for @assistantDeleteSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete selected'**
+  String get assistantDeleteSelected;
+
+  /// No description provided for @assistantDeletedConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Deleted 1 transaction} other{Deleted {count} transactions}}'**
+  String assistantDeletedConfirmed(int count);
+
+  /// No description provided for @assistantRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored deleted transactions'**
+  String get assistantRestored;
+
+  /// No description provided for @assistantNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching transactions found.'**
+  String get assistantNoMatches;
+
+  /// No description provided for @assistantBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Breakdown'**
+  String get assistantBreakdown;
+
+  /// No description provided for @assistantMatchingTransactions.
+  ///
+  /// In en, this message translates to:
+  /// **'Matching transactions'**
+  String get assistantMatchingTransactions;
+
+  /// No description provided for @assistantBySpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal vs Business'**
+  String get assistantBySpace;
+
+  /// No description provided for @assistantSavingsMargin.
+  ///
+  /// In en, this message translates to:
+  /// **'Savings rate'**
+  String get assistantSavingsMargin;
+
+  /// No description provided for @assistantShareReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Share summary'**
+  String get assistantShareReport;
+
+  /// No description provided for @assistantReportShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Report summary exported'**
+  String get assistantReportShared;
+
+  /// No description provided for @assistantCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Count'**
+  String get assistantCountLabel;
+
+  /// No description provided for @assistantAverageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Average'**
+  String get assistantAverageLabel;
+
+  /// No description provided for @assistantMaxLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Highest'**
+  String get assistantMaxLabel;
+
+  /// No description provided for @assistantMinLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowest'**
+  String get assistantMinLabel;
+
+  /// No description provided for @assistantSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local AI & Voice Models'**
+  String get assistantSettingsTitle;
+
+  /// No description provided for @assistantEngineMode.
+  ///
+  /// In en, this message translates to:
+  /// **'AI translation engine'**
+  String get assistantEngineMode;
+
+  /// No description provided for @assistantEngineBuiltIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in Financial NLU'**
+  String get assistantEngineBuiltIn;
+
+  /// No description provided for @assistantEngineBuiltInHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant, deterministic Arabic & English parsing with zero extra files.'**
+  String get assistantEngineBuiltInHint;
+
+  /// No description provided for @assistantEngineHybrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Hybrid (NLU + Local LLM)'**
+  String get assistantEngineHybrid;
+
+  /// No description provided for @assistantEngineHybridHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses built-in NLU first and delegates complex commands to a local GGUF/TFLite model.'**
+  String get assistantEngineHybridHint;
+
+  /// No description provided for @assistantSttSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Embedded Offline Speech (sherpa-onnx)'**
+  String get assistantSttSection;
+
+  /// No description provided for @assistantSttModelType.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech model format'**
+  String get assistantSttModelType;
+
+  /// No description provided for @assistantSttLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice language'**
+  String get assistantSttLanguage;
+
+  /// No description provided for @assistantLangAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto (AR / EN)'**
+  String get assistantLangAuto;
+
+  /// No description provided for @assistantImportFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick model folder'**
+  String get assistantImportFolder;
+
+  /// No description provided for @assistantImportWhisper.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick Whisper files (encoder, decoder, tokens)'**
+  String get assistantImportWhisper;
+
+  /// No description provided for @assistantImportSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick ONNX model + tokens'**
+  String get assistantImportSingle;
+
+  /// No description provided for @assistantClearModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove speech model'**
+  String get assistantClearModel;
+
+  /// No description provided for @assistantModelImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline speech model loaded'**
+  String get assistantModelImported;
+
+  /// No description provided for @assistantModelImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not find valid ONNX + tokens.txt files'**
+  String get assistantModelImportFailed;
+
+  /// No description provided for @assistantLlmSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional Local LLM Model'**
+  String get assistantLlmSection;
+
+  /// No description provided for @assistantPickLlmFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach local model (.gguf / .tflite)'**
+  String get assistantPickLlmFile;
+
+  /// No description provided for @assistantLlmAttached.
+  ///
+  /// In en, this message translates to:
+  /// **'Local model file attached'**
+  String get assistantLlmAttached;
+
+  /// No description provided for @assistantLlmNotAttached.
+  ///
+  /// In en, this message translates to:
+  /// **'No local LLM file attached (using Built-in NLU)'**
+  String get assistantLlmNotAttached;
+
+  /// No description provided for @assistantMicPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone permission is required for voice commands.'**
+  String get assistantMicPermissionDenied;
+
+  /// No description provided for @assistantRecordingTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording was too short. Hold or speak a little longer.'**
+  String get assistantRecordingTooShort;
+
+  /// No description provided for @assistantNoSpeechDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not recognize any speech. Try speaking clearly or typing.'**
+  String get assistantNoSpeechDetected;
+
+  /// No description provided for @assistantSttError.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline voice error: {details}'**
+  String assistantSttError(String details);
+
+  /// No description provided for @assistantSettingsTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Local AI & voice'**
+  String get assistantSettingsTile;
+
+  /// No description provided for @assistantSettingsTileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure offline speech models and local AI engine.'**
+  String get assistantSettingsTileHint;
+
+  /// No description provided for @assistantInvalidDraftAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid positive amount before saving.'**
+  String get assistantInvalidDraftAmount;
 }
 
 class _AppLocalizationsDelegate

@@ -2,11 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/ai/ai_models.dart';
 import '../core/models/enums.dart';
 import '../core/providers/app_providers.dart';
 import '../core/utils/l10n.dart';
 import '../features/accounts/account_editor_screen.dart';
 import '../features/accounts/accounts_screen.dart';
+import '../features/assistant/assistant_screen.dart';
 import '../features/backup/backup_screen.dart';
 import '../features/budgets/budgets_screen.dart';
 import '../features/categories/categories_screen.dart';
@@ -64,6 +66,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: <RouteBase>[
               GoRoute(
+                path: '/assistant',
+                builder: (context, state) => const AssistantScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
                 path: '/reports',
                 builder: (context, state) => const ReportsScreen(),
               ),
@@ -82,12 +92,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/transaction/new',
         builder: (context, state) {
+          final draft = state.extra is AiTransactionDraft
+              ? state.extra as AiTransactionDraft
+              : null;
           final type = switch (state.uri.queryParameters['type']) {
             'income' => TxnType.income,
             'transfer' => TxnType.transfer,
-            _ => TxnType.expense,
+            _ => draft?.type ?? TxnType.expense,
           };
-          return TransactionEditorScreen(initialType: type);
+          return TransactionEditorScreen(
+            initialType: type,
+            initialDraft: draft,
+          );
         },
       ),
       GoRoute(
