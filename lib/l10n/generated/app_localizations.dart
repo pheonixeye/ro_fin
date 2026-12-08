@@ -2519,7 +2519,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantEngineHybridHint.
   ///
   /// In en, this message translates to:
-  /// **'Uses built-in NLU first and delegates complex commands to a local GGUF/TFLite model.'**
+  /// **'Uses built-in NLU first and delegates complex commands to a local GGUF model.'**
   String get assistantEngineHybridHint;
 
   /// No description provided for @assistantSttSection.
@@ -2591,7 +2591,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantPickLlmFile.
   ///
   /// In en, this message translates to:
-  /// **'Attach local model (.gguf / .tflite)'**
+  /// **'Attach local model (.gguf)'**
   String get assistantPickLlmFile;
 
   /// No description provided for @assistantLlmAttached.

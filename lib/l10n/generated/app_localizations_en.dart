@@ -1352,7 +1352,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantEngineHybridHint =>
-      'Uses built-in NLU first and delegates complex commands to a local GGUF/TFLite model.';
+      'Uses built-in NLU first and delegates complex commands to a local GGUF model.';
 
   @override
   String get assistantSttSection => 'Embedded Offline Speech (sherpa-onnx)';
@@ -1390,7 +1390,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantLlmSection => 'Optional Local LLM Model';
 
   @override
-  String get assistantPickLlmFile => 'Attach local model (.gguf / .tflite)';
+  String get assistantPickLlmFile => 'Attach local model (.gguf)';
 
   @override
   String get assistantLlmAttached => 'Local model file attached';

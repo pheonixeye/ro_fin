@@ -1344,7 +1344,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get assistantEngineHybridHint =>
-      'يستخدم المحرك المدمج أولاً ويستعين بنموذج محلي (GGUF/TFLite) للأوامر المركبة.';
+      'يستخدم المحرك المدمج أولاً ويستعين بنموذج GGUF محلي للأوامر المركبة.';
 
   @override
   String get assistantSttSection => 'التعرف الصوتي المحلي المدمج (sherpa-onnx)';
@@ -1382,7 +1382,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get assistantLlmSection => 'نموذج لغة محلي اختياري';
 
   @override
-  String get assistantPickLlmFile => 'إرفاق نموذج محلي (.gguf / .tflite)';
+  String get assistantPickLlmFile => 'إرفاق نموذج محلي (.gguf)';
 
   @override
   String get assistantLlmAttached => 'تم إرفاق ملف نموذج محلي';

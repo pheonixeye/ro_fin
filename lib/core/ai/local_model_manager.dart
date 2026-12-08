@@ -206,7 +206,7 @@ abstract final class LocalModelManager {
     );
   }
 
-  /// Imports a local LLM weight file (`.gguf` / `.bin` / `.tflite`) from device storage.
+  /// Imports a local GGUF weight file from device storage.
   static Future<AssistantConfig> importLocalLlmFile({
     required String sourcePath,
     required AssistantConfig current,
