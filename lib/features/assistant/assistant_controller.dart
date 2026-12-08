@@ -405,7 +405,7 @@ class AssistantController extends Notifier<AssistantState> {
 
     final backend = ref.read(voiceSttBackendProvider);
     try {
-      await _ampSub?.cancel();
+      _detachAmplitude();
       _ampSub = backend.amplitudeStream.listen((level) {
         if (state.isListening) {
           state = state.copyWith(amplitude: level);
@@ -419,16 +419,14 @@ class AssistantController extends Notifier<AssistantState> {
         clearError: true,
       );
     } on VoiceSttException catch (error) {
-      await _ampSub?.cancel();
-      _ampSub = null;
+      _detachAmplitude();
       state = state.copyWith(
         voicePhase: AssistantVoicePhase.idle,
         amplitude: 0.0,
         lastError: AssistantErrorEvent(code: error.code, details: error.details),
       );
     } catch (error) {
-      await _ampSub?.cancel();
-      _ampSub = null;
+      _detachAmplitude();
       state = state.copyWith(
         voicePhase: AssistantVoicePhase.idle,
         amplitude: 0.0,
@@ -455,8 +453,7 @@ class AssistantController extends Notifier<AssistantState> {
 
     try {
       final result = await backend.stopAndTranscribe(config);
-      await _ampSub?.cancel();
-      _ampSub = null;
+      _detachAmplitude();
       state = state.copyWith(voicePhase: AssistantVoicePhase.idle);
 
       if (result.text.trim().isEmpty) {
@@ -471,16 +468,14 @@ class AssistantController extends Notifier<AssistantState> {
 
       await submitCommand(result.text);
     } on VoiceSttException catch (error) {
-      await _ampSub?.cancel();
-      _ampSub = null;
+      _detachAmplitude();
       state = state.copyWith(
         voicePhase: AssistantVoicePhase.idle,
         amplitude: 0.0,
         lastError: AssistantErrorEvent(code: error.code, details: error.details),
       );
     } catch (error) {
-      await _ampSub?.cancel();
-      _ampSub = null;
+      _detachAmplitude();
       state = state.copyWith(
         voicePhase: AssistantVoicePhase.idle,
         amplitude: 0.0,
@@ -493,13 +488,18 @@ class AssistantController extends Notifier<AssistantState> {
   }
 
   Future<void> cancelVoiceCapture() async {
-    await _ampSub?.cancel();
-    _ampSub = null;
+    _detachAmplitude();
     await ref.read(voiceSttBackendProvider).cancelRecording();
     state = state.copyWith(
       voicePhase: AssistantVoicePhase.idle,
       amplitude: 0.0,
     );
+  }
+
+  void _detachAmplitude() {
+    final sub = _ampSub;
+    _ampSub = null;
+    unawaited(sub?.cancel());
   }
 
   void updatePendingAddDraft(String messageId, AiTransactionDraft nextDraft) {

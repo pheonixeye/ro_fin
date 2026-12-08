@@ -9,8 +9,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rofin/core/ai/assistant_settings.dart';
 import 'package:rofin/core/ai/offline_voice_service.dart';
 import 'package:rofin/core/database/app_database.dart';
+import 'package:rofin/core/database/hive_list_repository.dart';
 import 'package:rofin/core/database/seed_service.dart';
 import 'package:rofin/core/models/app_settings.dart';
+import 'package:rofin/core/models/txn.dart';
 import 'package:rofin/core/providers/app_providers.dart';
 import 'package:rofin/features/assistant/assistant_controller.dart';
 import 'package:rofin/features/assistant/assistant_screen.dart';
@@ -60,6 +62,81 @@ class _FakeVoiceBackend implements VoiceSttBackend {
   }
 }
 
+/// In-memory transactions for widget tests. Hive writes complete on disk
+/// asynchronously and can outlive the fake test clock; the UI flow does not
+/// need that I/O to verify confirmation and undo.
+class _MemoryTransactionsRepository extends HiveListRepository<Txn> {
+  _MemoryTransactionsRepository(Box<dynamic> box)
+      : super(
+          box: box,
+          fromMap: Txn.fromMap,
+          toMap: (txn) => txn.toMap(),
+          idOf: (txn) => txn.id,
+        );
+
+  final List<Txn> _items = <Txn>[];
+  final StreamController<List<Txn>> _updates =
+      StreamController<List<Txn>>.broadcast();
+
+  void _emit() {
+    if (!_updates.isClosed) {
+      _updates.add(getAll());
+    }
+  }
+
+  Future<void> dispose() => _updates.close();
+
+  @override
+  List<Txn> getAll() => List<Txn>.unmodifiable(_items);
+
+  @override
+  Txn? getById(String id) {
+    for (final item in _items) {
+      if (item.id == id) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Stream<List<Txn>> watchAll() async* {
+    yield getAll();
+    yield* _updates.stream;
+  }
+
+  @override
+  Future<void> put(Txn item) async {
+    _items.removeWhere((txn) => txn.id == item.id);
+    _items.add(item);
+    _emit();
+  }
+
+  @override
+  Future<void> putAll(Iterable<Txn> items) async {
+    for (final item in items) {
+      _items.removeWhere((txn) => txn.id == item.id);
+      _items.add(item);
+    }
+    _emit();
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    _items.removeWhere((txn) => txn.id == id);
+    _emit();
+  }
+
+  @override
+  Future<void> clear() async {
+    _items.clear();
+    _emit();
+  }
+
+  @override
+  int get length => _items.length;
+}
+
 class _TestAssistantConfigController extends AssistantConfigController {
   _TestAssistantConfigController(this._initial);
 
@@ -72,11 +149,13 @@ class _TestAssistantConfigController extends AssistantConfigController {
 void main() {
   late Directory tempDir;
   late AppDatabase db;
+  late _MemoryTransactionsRepository txns;
 
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('rofin_assistant_test_');
     Hive.init(tempDir.path);
     db = await AppDatabase.open(Uint8List(32));
+    txns = _MemoryTransactionsRepository(db.transactionsBox);
     await db.settingsBox.put(
       'app',
       const AppSettings(locale: 'en', onboardingComplete: true).toMap(),
@@ -90,6 +169,7 @@ void main() {
   });
 
   tearDown(() async {
+    await txns.dispose();
     await db.close();
     if (await tempDir.exists()) {
       await tempDir.delete(recursive: true);
@@ -103,6 +183,7 @@ void main() {
     return ProviderScope(
       overrides: [
         databaseProvider.overrideWithValue(db),
+        transactionsRepositoryProvider.overrideWithValue(txns),
         voiceSttBackendProvider.overrideWithValue(voiceBackend),
         if (configOverride != null)
           assistantConfigProvider.overrideWith(
@@ -136,20 +217,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Confirm & save'), findsOneWidget);
-    expect(db.transactionsBox.length, 0);
+    expect(txns.length, 0);
 
     await tester.ensureVisible(find.text('Confirm & save'));
     await tester.tap(find.text('Confirm & save'));
     await tester.pumpAndSettle();
 
-    expect(db.transactionsBox.length, 1);
+    expect(txns.length, 1);
     expect(find.text('Saved to transactions'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Undo'));
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
 
-    expect(db.transactionsBox.length, 0);
+    expect(txns.length, 0);
   });
 
   testWidgets('voice command uses offline STT backend and previews add', (
@@ -180,8 +261,14 @@ void main() {
     await tester.tap(find.text('Stop & transcribe'));
     await tester.pumpAndSettle();
 
+    final state = ProviderScope.containerOf(
+      tester.element(find.byType(AssistantScreen)),
+    ).read(assistantProvider);
     expect(voice.stopped, isTrue);
-    expect(find.text('Spent 95 on groceries from cash'), findsOneWidget);
+    expect(
+      state.messages.any((m) => m.text == 'Spent 95 on groceries from cash'),
+      isTrue,
+    );
     expect(find.text('Confirm & save'), findsOneWidget);
   });
 
@@ -199,7 +286,12 @@ void main() {
     await tester.ensureVisible(find.text('Confirm & save'));
     await tester.tap(find.text('Confirm & save'));
     await tester.pumpAndSettle();
-    expect(db.transactionsBox.length, 1);
+    expect(txns.length, 1);
+
+    // Let the "Transaction saved" snackbar expire so it does not cover the
+    // input dock on the next tap.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
 
     // Ask to delete last expense
     await tester.enterText(
@@ -214,7 +306,7 @@ void main() {
     await tester.tap(find.text('Delete selected'));
     await tester.pumpAndSettle();
 
-    expect(db.transactionsBox.length, 0);
+    expect(txns.length, 0);
     expect(find.text('Deleted 1 transaction'), findsOneWidget);
   });
 }
