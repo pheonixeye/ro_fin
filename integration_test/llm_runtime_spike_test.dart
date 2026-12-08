@@ -68,7 +68,10 @@ void main() {
     for (var index = 0; index < commands.length; index++) {
       final input = commands[index];
       final raw = await runtime.completeJson(
-        systemPrompt: LocalLlmSchema.buildSystemPrompt(context),
+        systemPrompt: LocalLlmSchema.buildSystemPrompt(
+          context,
+          userInput: input,
+        ),
         userInput: input,
       );
 

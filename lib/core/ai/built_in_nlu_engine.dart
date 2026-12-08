@@ -32,7 +32,8 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
         rawInput: input,
         engineSource: id,
         reasonEn: 'Say or type a command such as "Spent 50 on coffee" or "How much did I spend this month?".',
-        reasonAr: 'قل أو اكتب أمراً مثل "صرفت 50 على قهوة" أو "صرفت كام الشهر ده؟".',
+        reasonAr:
+            'قل أو اكتب أمراً مثل "صرفت 50 على قهوة" أو "صرفت كام الشهر ده؟".',
       );
     }
 
@@ -65,10 +66,8 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
     return AiUnknownCommand(
       rawInput: trimmed,
       engineSource: id,
-      reasonEn:
-          'I could not map that to an add, remove, aggregate, or report command. Try including an amount to log, "delete last", "total spent", or "report".',
-      reasonAr:
-          'لم أتمكن من ربط الأمر بإضافة أو حذف أو استعلام أو تقرير. جرّب ذكر مبلغ للتسجيل، أو "احذف آخر معاملة"، أو "إجمالي المصروفات"، أو "تقرير".',
+      reasonEn: 'I could not map that to an add, remove, aggregate, or report command. Try including an amount to log, "delete last", "total spent", or "report".',
+      reasonAr: 'لم أتمكن من ربط الأمر بإضافة أو حذف أو استعلام أو تقرير. جرّب ذكر مبلغ للتسجيل، أو "احذف آخر معاملة"، أو "إجمالي المصروفات"، أو "تقرير".',
     );
   }
 
@@ -227,7 +226,10 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
     ExtractedAmount? amount,
   ) {
     final type = _detectAddType(normalized);
-    final extractedDate = BilingualParser.extractSingleDate(rawInput, context.now);
+    final extractedDate = BilingualParser.extractSingleDate(
+      rawInput,
+      context.now,
+    );
     final resolvedDateKey = extractedDate?.dateKey ?? dateKey(context.now);
 
     String? accountId;
@@ -237,7 +239,8 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
       accountId = pair.fromId;
       toAccountId = pair.toId;
     } else {
-      accountId = _resolveAccount(normalized, context.accounts)?.id ??
+      accountId =
+          _resolveAccount(normalized, context.accounts)?.id ??
           (context.accounts.isNotEmpty ? context.accounts.first.id : null);
     }
 
@@ -270,12 +273,15 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
     }
 
     spaceId ??= context.activeSpaceId == 'all'
-        ? (context.spaces.isNotEmpty ? context.spaces.first.id : 'space_personal')
+        ? (context.spaces.isNotEmpty
+              ? context.spaces.first.id
+              : 'space_personal')
         : context.activeSpaceId;
 
     // Re-check category alignment if space was resolved after category.
-    final resolvedSpace =
-        context.spaces.where((s) => s.id == spaceId).firstOrNull;
+    final resolvedSpace = context.spaces
+        .where((s) => s.id == spaceId)
+        .firstOrNull;
     if (matchedCategory != null &&
         resolvedSpace != null &&
         !matchedCategory.appliesTo(resolvedSpace.kind)) {
@@ -341,7 +347,8 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
         ? BilingualParser.extractSingleDate(rawInput, context.now)
         : null;
 
-    final effectiveRange = dateRange?.range ??
+    final effectiveRange =
+        dateRange?.range ??
         (singleDate == null
             ? null
             : AiDateRange(
@@ -373,13 +380,16 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
     return AiRemoveCommand(
       filter: AiTransactionFilter(
         type: type,
-        spaceId: space?.id ?? (context.activeSpaceId == 'all' ? null : context.activeSpaceId),
+        spaceId:
+            space?.id ??
+            (context.activeSpaceId == 'all' ? null : context.activeSpaceId),
         categoryId: category?.id,
         accountId: account?.id,
         dateRange: effectiveRange,
         exactAmountMinor: amount?.amountMinor,
         noteQuery: noteQuery.isEmpty ? null : noteQuery,
-        latestOnly: latestOnly ||
+        latestOnly:
+            latestOnly ||
             (amount == null &&
                 category == null &&
                 noteQuery.isEmpty &&
@@ -400,7 +410,8 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
     final explicitAllSpaces = _mentionsAllSpaces(normalized);
     final explicitSpace = _resolveExplicitSpace(normalized, context.spaces);
 
-    final compareSpaces = _matchesAnyPhrase(normalized, const <String>[
+    final compareSpaces =
+        _matchesAnyPhrase(normalized, const <String>[
           'personal vs business',
           'business vs personal',
           'compare spaces',
@@ -499,7 +510,8 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
       spaceId = context.activeSpaceId;
     }
 
-    final noteQuery = metric == AiAggregateMetric.list ||
+    final noteQuery =
+        metric == AiAggregateMetric.list ||
             (category == null && account == null)
         ? _extractFilterKeyword(
             rawInput,
@@ -730,17 +742,17 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
       return AiAggregateMetric.min;
     }
     if (_matchesAnyPhrase(normalized, const <String>[
-      'list',
-      'show me',
-      'find',
-      'search',
-      'transactions',
-      'وريني',
-      'اعرض',
-      'اظهر',
-      'ابحث',
-      'قائمه',
-    ]) &&
+          'list',
+          'show me',
+          'find',
+          'search',
+          'transactions',
+          'وريني',
+          'اعرض',
+          'اظهر',
+          'ابحث',
+          'قائمه',
+        ]) &&
         !_matchesAnyPhrase(normalized, const <String>[
           'total',
           'sum',
@@ -927,15 +939,17 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
     List<Account> accounts,
   ) {
     final enSplit = RegExp(r'\bfrom\b(.+?)\bto\b(.+)').firstMatch(normalized);
-    final arSplit =
-        RegExp(r'(?:^|\s)من\s+(.+?)\s+(?:الي|إلى|ل|لـ)\s*(.+)').firstMatch(normalized);
+    final arSplit = RegExp(r'(?:^|\s)من\s+(.+?)\s+(?:الي|إلى|ل|لـ)\s*(.+)')
+        .firstMatch(normalized);
     final match = enSplit ?? arSplit;
     if (match != null) {
       final fromPart = match.group(1) ?? '';
       final toPart = match.group(2) ?? '';
       final fromAccount = _resolveAccount(fromPart, accounts);
       final toAccount = _resolveAccount(toPart, accounts);
-      if (fromAccount != null && toAccount != null && fromAccount.id != toAccount.id) {
+      if (fromAccount != null &&
+          toAccount != null &&
+          fromAccount.id != toAccount.id) {
         return (fromId: fromAccount.id, toId: toAccount.id);
       }
     }
@@ -953,15 +967,35 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
       return (fromId: ordered[0].id, toId: ordered[1].id);
     }
 
-    final first = _resolveAccount(normalized, accounts) ??
+    final first =
+        _resolveAccount(normalized, accounts) ??
         (accounts.isNotEmpty ? accounts.first : null);
-    final second = accounts
-        .where((a) => a.id != first?.id)
-        .firstOrNull;
+    final second = accounts.where((a) => a.id != first?.id).firstOrNull;
     return (fromId: first?.id, toId: second?.id);
   }
 
-  Category? _resolveCategory(
+  /// Returns the category whose name or curated synonym appears in [input].
+  ///
+  /// Exposed so the local-LLM schema can ground category IDs in the same
+  /// bilingual vocabulary as the deterministic parser.
+  static Category? matchCategory(
+    String input,
+    List<Category> categories, {
+    TxnType? typeHint,
+    SpaceKind? spaceHint,
+  }) {
+    if (input.trim().isEmpty) {
+      return null;
+    }
+    return _resolveCategory(
+      BilingualParser.normalize(input),
+      categories,
+      typeHint: typeHint,
+      spaceHint: spaceHint,
+    );
+  }
+
+  static Category? _resolveCategory(
     String normalized,
     List<Category> categories, {
     TxnType? typeHint,
@@ -1096,7 +1130,7 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
     return cleaned;
   }
 
-  bool _matchesAnyPhrase(String normalized, List<String> phrases) {
+  static bool _matchesAnyPhrase(String normalized, List<String> phrases) {
     for (final phrase in phrases) {
       final p = phrase.trim();
       if (p.isEmpty) {
@@ -1270,360 +1304,347 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
 
   static const Map<String, List<String>> _categorySynonyms =
       <String, List<String>>{
-    'cat_groceries': <String>[
-      'groceries',
-      'grocery',
-      'supermarket',
-      'market',
-      'vegetables',
-      'fruit',
-      'milk',
-      'bread',
-      'سوبرماركت',
-      'سوبر ماركت',
-      'بقاله',
-      'خضار',
-      'فاكهه',
-      'اكل البيت',
-      'مقاضي',
-      'تموين',
-    ],
-    'cat_dining': <String>[
-      'dining',
-      'restaurant',
-      'food',
-      'lunch',
-      'dinner',
-      'breakfast',
-      'coffee',
-      'cafe',
-      'tea',
-      'snack',
-      'pizza',
-      'burger',
-      'مطعم',
-      'مطاعم',
-      'غداء',
-      'غدا',
-      'عشاء',
-      'فطار',
-      'فطور',
-      'قهوه',
-      'كافيه',
-      'شاي',
-      'اكل',
-      'وجبه',
-    ],
-    'cat_transport': <String>[
-      'transport',
-      'transportation',
-      'uber',
-      'careem',
-      'taxi',
-      'fuel',
-      'gas',
-      'petrol',
-      'metro',
-      'bus',
-      'parking',
-      'مواصلات',
-      'اوبر',
-      'كريم',
-      'تاكسي',
-      'بنزين',
-      'وقود',
-      'مترو',
-      'اتوبيس',
-      'باركنج',
-      'ركنه',
-    ],
-    'cat_housing': <String>[
-      'housing',
-      'rent',
-      'apartment',
-      'home rent',
-      'سكن',
-      'ايجار',
-      'ايجار البيت',
-      'شقه',
-    ],
-    'cat_utilities': <String>[
-      'utilities',
-      'electricity',
-      'water',
-      'internet',
-      'wifi',
-      'phone bill',
-      'mobile',
-      'bill',
-      'bills',
-      'فواتير',
-      'فاتوره',
-      'كهرباء',
-      'مياه',
-      'ميه',
-      'نت',
-      'انترنت',
-      'شحن موبايل',
-      'باقه',
-      'غاز',
-    ],
-    'cat_health': <String>[
-      'health',
-      'medical',
-      'doctor',
-      'hospital',
-      'clinic',
-      'pharmacy',
-      'medicine',
-      'صحه',
-      'دكتور',
-      'طبيب',
-      'مستشفي',
-      'عياده',
-      'صيدليه',
-      'دواء',
-      'ادويه',
-      'علاج',
-      'تحاليل',
-    ],
-    'cat_education': <String>[
-      'education',
-      'course',
-      'courses',
-      'books',
-      'tuition',
-      'school',
-      'university',
-      'تعليم',
-      'كورس',
-      'كورسات',
-      'كتب',
-      'مصاريف مدرسه',
-      'جامعه',
-      'دروس',
-    ],
-    'cat_shopping': <String>[
-      'shopping',
-      'clothes',
-      'shoes',
-      'amazon',
-      'mall',
-      'gift',
-      'تسوق',
-      'لبس',
-      'ملابس',
-      'احذيه',
-      'مول',
-      'شوبينج',
-    ],
-    'cat_subscriptions': <String>[
-      'subscription',
-      'subscriptions',
-      'netflix',
-      'spotify',
-      'icloud',
-      'software',
-      'اشتراك',
-      'اشتراكات',
-      'نتفليكس',
-      'باقه شهريه',
-    ],
-    'cat_family': <String>[
-      'family',
-      'kids',
-      'children',
-      'parents',
-      'عائله',
-      'اسره',
-      'اطفال',
-      'اولاد',
-      'مصروف البيت',
-    ],
-    'cat_charity': <String>[
-      'charity',
-      'donation',
-      'zakat',
-      'sadaqah',
-      'صدقه',
-      'زكاه',
-      'تبرع',
-      'خير',
-    ],
-    'cat_supplies': <String>[
-      'supplies',
-      'office supplies',
-      'packaging',
-      'paper',
-      'مستلزمات',
-      'ادوات مكتبيه',
-      'تغليف',
-      'خامات',
-    ],
-    'cat_inventory': <String>[
-      'inventory',
-      'stock',
-      'goods',
-      'merchandise',
-      'wholesale',
-      'مخزون',
-      'بضاعه',
-      'جمله',
-    ],
-    'cat_business_rent': <String>[
-      'business rent',
-      'office rent',
-      'shop rent',
-      'store rent',
-      'ايجار العمل',
-      'ايجار المحل',
-      'ايجار المكتب',
-      'ايجار الشركه',
-    ],
-    'cat_business_utilities': <String>[
-      'business utilities',
-      'office internet',
-      'shop electricity',
-      'مرافق العمل',
-      'كهرباء المحل',
-      'نت المكتب',
-    ],
-    'cat_salaries': <String>[
-      'salaries',
-      'payroll',
-      'staff',
-      'wages',
-      'employee',
-      'رواتب',
-      'مرتبات',
-      'اجور',
-      'موظفين',
-      'عمال',
-    ],
-    'cat_marketing': <String>[
-      'marketing',
-      'ads',
-      'advertising',
-      'facebook ads',
-      'promo',
-      'تسويق',
-      'اعلانات',
-      'دعايه',
-      'اعلان',
-    ],
-    'cat_shipping': <String>[
-      'shipping',
-      'delivery',
-      'courier',
-      'freight',
-      'نقل وشحن',
-      'شحن',
-      'توصيل',
-      'دليفري',
-      'مندوب',
-    ],
-    'cat_equipment': <String>[
-      'equipment',
-      'laptop',
-      'tools',
-      'machine',
-      'hardware',
-      'معدات',
-      'اجهزه',
-      'لابتوب',
-      'ماكينه',
-    ],
-    'cat_maintenance': <String>[
-      'maintenance',
-      'repair',
-      'fix',
-      'service',
-      'صيانه',
-      'تصليح',
-      'اصلاح',
-    ],
-    'cat_taxes': <String>[
-      'tax',
-      'taxes',
-      'vat',
-      'ضرائب',
-      'ضريبه',
-      'ضرايب',
-    ],
-    'cat_fees': <String>[
-      'fees',
-      'commission',
-      'bank fee',
-      'رسوم',
-      'عموله',
-      'مصروفات بنكيه',
-    ],
-    'cat_salary': <String>[
-      'salary',
-      'paycheck',
-      'wage',
-      'bonus',
-      'راتب',
-      'مرتب',
-      'معاش',
-      'مكافاه',
-      'حافز',
-    ],
-    'cat_freelance': <String>[
-      'freelance',
-      'consulting',
-      'gig',
-      'side project',
-      'عمل حر',
-      'فريلانس',
-      'استشاره',
-    ],
-    'cat_gifts': <String>[
-      'gift',
-      'gifts',
-      'هدايا',
-      'هديه',
-      'عيديه',
-    ],
-    'cat_investment': <String>[
-      'investment',
-      'dividend',
-      'interest',
-      'stocks',
-      'profit',
-      'استثمار',
-      'عائد',
-      'اسهم',
-      'ارباح',
-    ],
-    'cat_sales': <String>[
-      'sales',
-      'sale',
-      'sold',
-      'orders',
-      'مبيعات',
-      'بيع',
-      'بيعه',
-      'اوردرات',
-    ],
-    'cat_services': <String>[
-      'services',
-      'service',
-      'client payment',
-      'invoice',
-      'خدمات',
-      'خدمه',
-      'فاتوره عميل',
-      'دفعه عميل',
-    ],
-    'cat_online_sales': <String>[
-      'online sales',
-      'ecommerce',
-      'website',
-      'shopify',
-      'مبيعات اونلاين',
-      'اونلاين',
-      'متجر الكتروني',
-    ],
-  };
+        'cat_groceries': <String>[
+          'groceries',
+          'grocery',
+          'supermarket',
+          'market',
+          'vegetables',
+          'fruit',
+          'milk',
+          'bread',
+          'سوبرماركت',
+          'سوبر ماركت',
+          'بقاله',
+          'خضار',
+          'فاكهه',
+          'اكل البيت',
+          'مقاضي',
+          'تموين',
+        ],
+        'cat_dining': <String>[
+          'dining',
+          'restaurant',
+          'food',
+          'lunch',
+          'dinner',
+          'breakfast',
+          'coffee',
+          'cafe',
+          'tea',
+          'snack',
+          'pizza',
+          'burger',
+          'مطعم',
+          'مطاعم',
+          'غداء',
+          'غدا',
+          'عشاء',
+          'فطار',
+          'فطور',
+          'قهوه',
+          'كافيه',
+          'شاي',
+          'اكل',
+          'وجبه',
+        ],
+        'cat_transport': <String>[
+          'transport',
+          'transportation',
+          'uber',
+          'careem',
+          'taxi',
+          'fuel',
+          'gas',
+          'petrol',
+          'metro',
+          'bus',
+          'parking',
+          'مواصلات',
+          'اوبر',
+          'كريم',
+          'تاكسي',
+          'بنزين',
+          'وقود',
+          'مترو',
+          'اتوبيس',
+          'باركنج',
+          'ركنه',
+        ],
+        'cat_housing': <String>[
+          'housing',
+          'rent',
+          'apartment',
+          'home rent',
+          'سكن',
+          'ايجار',
+          'ايجار البيت',
+          'شقه',
+        ],
+        'cat_utilities': <String>[
+          'utilities',
+          'electricity',
+          'water',
+          'internet',
+          'wifi',
+          'phone bill',
+          'mobile',
+          'bill',
+          'bills',
+          'فواتير',
+          'فاتوره',
+          'كهرباء',
+          'مياه',
+          'ميه',
+          'نت',
+          'انترنت',
+          'شحن موبايل',
+          'باقه',
+          'غاز',
+        ],
+        'cat_health': <String>[
+          'health',
+          'medical',
+          'doctor',
+          'hospital',
+          'clinic',
+          'pharmacy',
+          'medicine',
+          'صحه',
+          'دكتور',
+          'طبيب',
+          'مستشفي',
+          'عياده',
+          'صيدليه',
+          'دواء',
+          'ادويه',
+          'علاج',
+          'تحاليل',
+        ],
+        'cat_education': <String>[
+          'education',
+          'course',
+          'courses',
+          'books',
+          'tuition',
+          'school',
+          'university',
+          'تعليم',
+          'كورس',
+          'كورسات',
+          'كتب',
+          'مصاريف مدرسه',
+          'جامعه',
+          'دروس',
+        ],
+        'cat_shopping': <String>[
+          'shopping',
+          'clothes',
+          'shoes',
+          'amazon',
+          'mall',
+          'gift',
+          'تسوق',
+          'لبس',
+          'ملابس',
+          'احذيه',
+          'مول',
+          'شوبينج',
+        ],
+        'cat_subscriptions': <String>[
+          'subscription',
+          'subscriptions',
+          'netflix',
+          'spotify',
+          'icloud',
+          'software',
+          'اشتراك',
+          'اشتراكات',
+          'نتفليكس',
+          'باقه شهريه',
+        ],
+        'cat_family': <String>[
+          'family',
+          'kids',
+          'children',
+          'parents',
+          'عائله',
+          'اسره',
+          'اطفال',
+          'اولاد',
+          'مصروف البيت',
+        ],
+        'cat_charity': <String>[
+          'charity',
+          'donation',
+          'zakat',
+          'sadaqah',
+          'صدقه',
+          'زكاه',
+          'تبرع',
+          'خير',
+        ],
+        'cat_supplies': <String>[
+          'supplies',
+          'office supplies',
+          'packaging',
+          'paper',
+          'مستلزمات',
+          'ادوات مكتبيه',
+          'تغليف',
+          'خامات',
+        ],
+        'cat_inventory': <String>[
+          'inventory',
+          'stock',
+          'goods',
+          'merchandise',
+          'wholesale',
+          'مخزون',
+          'بضاعه',
+          'جمله',
+        ],
+        'cat_business_rent': <String>[
+          'business rent',
+          'office rent',
+          'shop rent',
+          'store rent',
+          'ايجار العمل',
+          'ايجار المحل',
+          'ايجار المكتب',
+          'ايجار الشركه',
+        ],
+        'cat_business_utilities': <String>[
+          'business utilities',
+          'office internet',
+          'shop electricity',
+          'مرافق العمل',
+          'كهرباء المحل',
+          'نت المكتب',
+        ],
+        'cat_salaries': <String>[
+          'salaries',
+          'payroll',
+          'staff',
+          'wages',
+          'employee',
+          'رواتب',
+          'مرتبات',
+          'اجور',
+          'موظفين',
+          'عمال',
+        ],
+        'cat_marketing': <String>[
+          'marketing',
+          'ads',
+          'advertising',
+          'facebook ads',
+          'promo',
+          'تسويق',
+          'اعلانات',
+          'دعايه',
+          'اعلان',
+        ],
+        'cat_shipping': <String>[
+          'shipping',
+          'delivery',
+          'courier',
+          'freight',
+          'نقل وشحن',
+          'شحن',
+          'توصيل',
+          'دليفري',
+          'مندوب',
+        ],
+        'cat_equipment': <String>[
+          'equipment',
+          'laptop',
+          'tools',
+          'machine',
+          'hardware',
+          'معدات',
+          'اجهزه',
+          'لابتوب',
+          'ماكينه',
+        ],
+        'cat_maintenance': <String>[
+          'maintenance',
+          'repair',
+          'fix',
+          'service',
+          'صيانه',
+          'تصليح',
+          'اصلاح',
+        ],
+        'cat_taxes': <String>['tax', 'taxes', 'vat', 'ضرائب', 'ضريبه', 'ضرايب'],
+        'cat_fees': <String>[
+          'fees',
+          'commission',
+          'bank fee',
+          'رسوم',
+          'عموله',
+          'مصروفات بنكيه',
+        ],
+        'cat_salary': <String>[
+          'salary',
+          'paycheck',
+          'wage',
+          'bonus',
+          'راتب',
+          'مرتب',
+          'معاش',
+          'مكافاه',
+          'حافز',
+        ],
+        'cat_freelance': <String>[
+          'freelance',
+          'consulting',
+          'gig',
+          'side project',
+          'عمل حر',
+          'فريلانس',
+          'استشاره',
+        ],
+        'cat_gifts': <String>['gift', 'gifts', 'هدايا', 'هديه', 'عيديه'],
+        'cat_investment': <String>[
+          'investment',
+          'dividend',
+          'interest',
+          'stocks',
+          'profit',
+          'استثمار',
+          'عائد',
+          'اسهم',
+          'ارباح',
+        ],
+        'cat_sales': <String>[
+          'sales',
+          'sale',
+          'sold',
+          'orders',
+          'مبيعات',
+          'بيع',
+          'بيعه',
+          'اوردرات',
+        ],
+        'cat_services': <String>[
+          'services',
+          'service',
+          'client payment',
+          'invoice',
+          'خدمات',
+          'خدمه',
+          'فاتوره عميل',
+          'دفعه عميل',
+        ],
+        'cat_online_sales': <String>[
+          'online sales',
+          'ecommerce',
+          'website',
+          'shopify',
+          'مبيعات اونلاين',
+          'اونلاين',
+          'متجر الكتروني',
+        ],
+      };
 }

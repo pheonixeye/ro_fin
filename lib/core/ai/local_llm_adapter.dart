@@ -1,6 +1,9 @@
 import 'dart:convert';
 
+import '../models/account.dart';
+import '../models/category.dart';
 import '../models/enums.dart';
+import '../models/space.dart';
 import '../utils/date_utils.dart';
 import '../utils/money.dart';
 import 'ai_models.dart';
@@ -46,26 +49,427 @@ class UnconfiguredLocalLlmRuntime implements LocalLlmRuntime {
 /// LLM into typed [AiParsedCommand] values without ever risking hallucinated
 /// math or direct database access.
 abstract final class LocalLlmSchema {
-  static String buildSystemPrompt(AiContext context) {
-    final spaces = context.spaces
-        .map((s) => '${s.id}:${s.nameEn}/${s.nameAr}(${s.kind.code})')
-        .join(', ');
-    final accounts = context.accounts
-        .map((a) => '${a.id}:${a.nameEn}/${a.nameAr}(${a.type.code})')
-        .join(', ');
-    final categories = context.categories
-        .map((c) => '${c.id}:${c.nameEn}/${c.nameAr}(${c.kind.code})')
-        .join(', ');
+  static const Set<String> _placeholderIds = <String>{
+    'string',
+    'id',
+    'unknown',
+    'none',
+    'null',
+    'n/a',
+    '...',
+    'spaceid',
+    'accountid',
+    'toaccountid',
+    'categoryid',
+  };
+
+  /// Builds a compact prompt with only the entities the model can choose from.
+  ///
+  /// The catalog is filtered by the active space (and by the type hinted in
+  /// [userInput]) so a personal command does not pay for every business
+  /// category, and vice versa. Every example uses a real ID from the catalog.
+  static String buildSystemPrompt(AiContext context, {String? userInput}) {
+    final activeSpace = context.spaces
+        .where((s) => s.id == context.activeSpaceId)
+        .firstOrNull;
+    final spaces = context.spaces.where((s) => !s.archived).toList()
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    final accounts = context.accounts.where((a) => !a.archived).toList()
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    var typeHint = _typeHint(userInput);
+    final input = userInput?.trim() ?? '';
+    final likelyCategory = _likelyCategory(
+      input,
+      context.categories,
+      activeSpaceKind: activeSpace?.kind,
+    );
+    typeHint ??= switch (likelyCategory?.kind) {
+      CategoryKind.expense => TxnType.expense,
+      CategoryKind.income => TxnType.income,
+      null => null,
+    };
+    final categories = context.categories.where((c) {
+      if (c.archived) {
+        return false;
+      }
+      if (typeHint == TxnType.transfer) {
+        return false;
+      }
+      if (activeSpace != null && !c.appliesTo(activeSpace.kind)) {
+        return false;
+      }
+      if (typeHint == TxnType.expense && c.kind != CategoryKind.expense) {
+        return false;
+      }
+      if (typeHint == TxnType.income && c.kind != CategoryKind.income) {
+        return false;
+      }
+      return true;
+    }).toList()..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+
+    final expenseCategories = categories
+        .where((c) => c.kind == CategoryKind.expense)
+        .toList();
+    final incomeCategories = categories
+        .where((c) => c.kind == CategoryKind.income)
+        .toList();
+
+    final hasArabic = RegExp(r'[\u0600-\u06FF]').hasMatch(input);
+    final hasLatin = RegExp(r'[A-Za-z]').hasMatch(input);
+    final normalizedInput = input.isEmpty
+        ? ''
+        : BilingualParser.normalize(input);
+    final hasAmount =
+        BilingualParser.extractAmount(
+          input,
+          currencyCode: context.currencyCode,
+        ) !=
+        null;
+    final wantsReport = !hasAmount && _looksLikeReport(normalizedInput);
+    final wantsQuery =
+        !hasAmount && !wantsReport && _looksLikeQuery(normalizedInput);
+    final includeBothNames = input.isEmpty || (hasArabic && hasLatin);
+    String names(String en, String ar) {
+      if (includeBothNames) {
+        return '$en|$ar';
+      }
+      final primary = hasArabic ? ar : en;
+      final fallback = hasArabic ? en : ar;
+      return primary.isEmpty ? fallback : primary;
+    }
+
+    String spaceLine(Space s) => '${s.id}|${names(s.nameEn, s.nameAr)}';
+    String accountLine(Account a) => '${a.id}|${names(a.nameEn, a.nameAr)}';
+    String categoryLine(Category c) => '${c.id}|${names(c.nameEn, c.nameAr)}';
+
+    final today = dateKey(context.now);
+    final activeSpaceId =
+        activeSpace?.id ??
+        (context.activeSpaceId.isNotEmpty
+            ? context.activeSpaceId
+            : (spaces.isNotEmpty ? spaces.first.id : ''));
+    final exampleSpaceId = activeSpaceId == 'all'
+        ? (spaces.isNotEmpty ? spaces.first.id : '')
+        : activeSpaceId;
+    final exampleAccountId = accounts.isNotEmpty ? accounts.first.id : '';
+    final exampleSecondAccountId = accounts.length > 1
+        ? accounts[1].id
+        : exampleAccountId;
+    final exampleExpenseCategoryId =
+        expenseCategories.where((c) => c.id == 'cat_dining').firstOrNull?.id ??
+        (expenseCategories.isNotEmpty ? expenseCategories.first.id : '');
+    final exampleIncomeCategoryId =
+        incomeCategories.where((c) => c.id == 'cat_salary').firstOrNull?.id ??
+        (incomeCategories.isNotEmpty ? incomeCategories.first.id : '');
+    final lastMonthStart = dateKey(
+      DateTime(context.now.year, context.now.month - 1, 1),
+    );
+    final lastMonthEnd = dateKey(
+      DateTime(context.now.year, context.now.month, 0),
+    );
+    final thisMonthStart = dateKey(
+      DateTime(context.now.year, context.now.month, 1),
+    );
+    final thisMonthEnd = dateKey(
+      DateTime(context.now.year, context.now.month + 1, 0),
+    );
+    final categoryLines = <String>[
+      if (expenseCategories.isNotEmpty)
+        'Expense categories: ${expenseCategories.map(categoryLine).join('; ')}',
+      if (incomeCategories.isNotEmpty)
+        'Income categories: ${incomeCategories.map(categoryLine).join('; ')}',
+    ];
+    final categorySection = typeHint == TxnType.transfer
+        ? 'Categories: none for transfers.'
+        : categoryLines.isEmpty
+        ? 'Categories: none.'
+        : categoryLines.join('\n');
+    final likelySection = likelyCategory == null
+        ? ''
+        : '\nLikely category (prefer if it fits): ${categoryLine(likelyCategory)}';
+    String addExample({
+      required String utterance,
+      required String type,
+      required int amount,
+      required String? categoryId,
+      required String? toAccountId,
+      required String note,
+    }) {
+      final category = categoryId == null ? 'null' : '"$categoryId"';
+      final toAccount = toAccountId == null ? 'null' : '"$toAccountId"';
+      return '"$utterance" => {"intent":"add","type":"$type","amount":$amount,"spaceId":"$exampleSpaceId","accountId":"$exampleAccountId","toAccountId":$toAccount,"categoryId":$category,"dateKey":"$today","note":"$note","metric":null,"groupBy":"none","startDateKey":null,"endDateKey":null,"latestOnly":false}';
+    }
+
+    final queryType = typeHint == TxnType.income ? 'income' : 'expense';
+    final lastMonth = _mentionsLastMonth(normalizedInput);
+    final queryStart = lastMonth ? lastMonthStart : thisMonthStart;
+    final queryEnd = lastMonth ? lastMonthEnd : thisMonthEnd;
+    final wantsPeriod = wantsQuery || wantsReport;
+    final periodSection = wantsPeriod
+        ? '\nPeriod: $queryStart..$queryEnd. Use these exact startDateKey and endDateKey values.'
+        : '';
+    final dateRule = wantsPeriod
+        ? '- Query/report: startDateKey=$queryStart, endDateKey=$queryEnd; amount null; note "".'
+        : '- Dates: YYYY-MM-DD; add dateKey defaults to $today.';
+    String queryExample({required String utterance, required bool report}) {
+      final type = report ? 'null' : '"$queryType"';
+      final metric = report ? 'null' : '"sum"';
+      final intent = report ? 'report' : 'aggregate';
+      return '"$utterance" => {"intent":"$intent","type":$type,"amount":null,"spaceId":"$activeSpaceId","accountId":null,"toAccountId":null,"categoryId":null,"dateKey":null,"note":"","metric":$metric,"groupBy":"none","startDateKey":"$queryStart","endDateKey":"$queryEnd","latestOnly":false}';
+    }
+
+    final includeArabicExamples = input.isEmpty || hasArabic;
+    final includeEnglishExamples = input.isEmpty || hasLatin;
+    final includeTransferExamples =
+        typeHint == null || typeHint == TxnType.transfer;
+    final includeIncomeExamples =
+        typeHint == null || typeHint == TxnType.income;
+    final includeExpenseExamples =
+        typeHint == null || typeHint == TxnType.expense;
+    final examples = <String>[
+      if (wantsReport) ...[
+        if (includeArabicExamples)
+          queryExample(utterance: 'تقرير الشهر ده', report: true),
+        if (includeEnglishExamples)
+          queryExample(
+            utterance: 'give me a report for this month',
+            report: true,
+          ),
+      ] else if (wantsQuery) ...[
+        if (includeArabicExamples)
+          queryExample(
+            utterance: lastMonth
+                ? 'صرفت كام الشهر اللي فات؟'
+                : 'صرفت كام الشهر ده؟',
+            report: false,
+          ),
+        if (includeEnglishExamples)
+          queryExample(
+            utterance: lastMonth
+                ? 'how much did I spend last month?'
+                : 'how much did I spend this month?',
+            report: false,
+          ),
+      ] else ...[
+        if (accounts.length > 1 &&
+            includeTransferExamples &&
+            includeArabicExamples)
+          addExample(
+            utterance: 'حوّل 300 جنيه من النقد إلى البنك',
+            type: 'transfer',
+            amount: 300,
+            categoryId: null,
+            toAccountId: exampleSecondAccountId,
+            note: '',
+          ),
+        if (accounts.length > 1 &&
+            includeTransferExamples &&
+            includeEnglishExamples)
+          addExample(
+            utterance: 'transfer 300 from cash to bank',
+            type: 'transfer',
+            amount: 300,
+            categoryId: null,
+            toAccountId: exampleSecondAccountId,
+            note: '',
+          ),
+        if (incomeCategories.isNotEmpty &&
+            includeIncomeExamples &&
+            includeArabicExamples)
+          addExample(
+            utterance: 'استلمت 5000 جنيه راتب اليوم',
+            type: 'income',
+            amount: 5000,
+            categoryId: exampleIncomeCategoryId,
+            toAccountId: null,
+            note: 'راتب',
+          ),
+        if (incomeCategories.isNotEmpty &&
+            includeIncomeExamples &&
+            includeEnglishExamples)
+          addExample(
+            utterance: 'received 5000 salary today',
+            type: 'income',
+            amount: 5000,
+            categoryId: exampleIncomeCategoryId,
+            toAccountId: null,
+            note: 'salary',
+          ),
+        if (expenseCategories.isNotEmpty &&
+            includeExpenseExamples &&
+            includeArabicExamples)
+          addExample(
+            utterance: 'أضف 250 جنيه غداء اليوم',
+            type: 'expense',
+            amount: 250,
+            categoryId: exampleExpenseCategoryId,
+            toAccountId: null,
+            note: 'غداء',
+          ),
+        if (expenseCategories.isNotEmpty &&
+            includeExpenseExamples &&
+            includeEnglishExamples)
+          addExample(
+            utterance: 'spent 80 EGP on coffee today',
+            type: 'expense',
+            amount: 80,
+            categoryId: exampleExpenseCategoryId,
+            toAccountId: null,
+            note: 'coffee',
+          ),
+      ],
+    ];
 
     return '''
-You are Rofin's offline financial command translator. Output ONLY valid JSON.
-Today: ${dateKey(context.now)}, Currency: ${context.currencyCode}, ActiveSpace: ${context.activeSpaceId}.
-Spaces: [$spaces]
-Accounts: [$accounts]
-Categories: [$categories]
-Schema:
-{"intent":"add|remove|aggregate|report|help","type":"expense|income|transfer|null","amount":number|null,"spaceId":"string|null","accountId":"string|null","toAccountId":"string|null","categoryId":"string|null","dateKey":"YYYY-MM-DD|null","note":"string","metric":"sum|count|average|max|min|net|balance|compare|list|null","groupBy":"none|category|space|account|month|day","startDateKey":"YYYY-MM-DD|null","endDateKey":"YYYY-MM-DD|null","latestOnly":boolean}
+You are Rofin's offline finance command parser. Return JSON only.
+Today: $today. Currency: ${context.currencyCode}. Active space: $activeSpaceId.
+Spaces: ${spaces.map(spaceLine).join('; ')}
+Accounts: ${accounts.map(accountLine).join('; ')}
+$categorySection$likelySection$periodSection
+
+Rules:
+- add: type=expense|income|transfer; amount>0; spaceId and accountId required.
+- Copy IDs exactly from the lists. Never invent IDs, use names as IDs, or output "string".
+- note = the user's merchant/description as written; never "string".
+$dateRule
+- transfer: accountId=source, toAccountId=destination, must differ; categoryId and toAccountId are null otherwise.
+- Use the active space unless the user names another space or the category belongs to another space.
+- Unclear command: {"intent":"help"}.
+
+Examples:
+${examples.join('\n')}
 ''';
+  }
+
+  static TxnType? _typeHint(String? input) {
+    if (input == null || input.trim().isEmpty) {
+      return null;
+    }
+    final normalized = BilingualParser.normalize(input);
+
+    if (_containsAny(normalized, const <String>[
+      'transfer',
+      'transferred',
+      'moved',
+      'حولت',
+      'تحويل',
+      'نقلت',
+    ])) {
+      return TxnType.transfer;
+    }
+    if (_containsAny(normalized, const <String>[
+      'income',
+      'salary',
+      'earned',
+      'received',
+      'got paid',
+      'deposit',
+      'sales',
+      'دخل',
+      'راتب',
+      'مرتب',
+      'قبضت',
+      'استلمت',
+      'ايداع',
+      'مبيعات',
+    ])) {
+      return TxnType.income;
+    }
+    if (_containsAny(normalized, const <String>[
+      'expense',
+      'spent',
+      'spend',
+      'paid',
+      'bought',
+      'صرفت',
+      'دفعت',
+      'اشتريت',
+      'مصروف',
+      'مصاريف',
+    ])) {
+      return TxnType.expense;
+    }
+    return null;
+  }
+
+  static bool _containsAny(String normalized, List<String> phrases) {
+    for (final phrase in phrases) {
+      if (RegExp(r'(?:^|\s)' + RegExp.escape(phrase) + r'(?:\s|[؟?.,!]|$)')
+          .hasMatch(normalized)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static bool _looksLikeQuery(String normalized) {
+    return _containsAny(normalized, const <String>[
+      'how much',
+      'how many',
+      'total',
+      'sum',
+      'average',
+      'breakdown',
+      'compare',
+      'spent',
+      'spending',
+      'expenses',
+      'income',
+      'earned',
+      'كام',
+      'كم',
+      'إجمالي',
+      'اجمالي',
+      'متوسط',
+      'مصاريف',
+      'صرفت',
+      'دخل',
+      'قارن',
+    ]);
+  }
+
+  static bool _looksLikeReport(String normalized) {
+    return _containsAny(normalized, const <String>[
+      'report',
+      'summary',
+      'statement',
+      'overview',
+      'تقرير',
+      'ملخص',
+      'كشف',
+    ]);
+  }
+
+  static bool _mentionsLastMonth(String normalized) {
+    return _containsAny(normalized, const <String>[
+      'last month',
+      'previous month',
+      'الشهر اللي فات',
+      'الشهر الماضي',
+      'الشهر السابق',
+    ]);
+  }
+
+  static Category? _likelyCategory(
+    String input,
+    List<Category> categories, {
+    SpaceKind? activeSpaceKind,
+  }) {
+    if (input.isEmpty) {
+      return null;
+    }
+    final matched = BuiltInFinancialNluEngine.matchCategory(
+      input,
+      categories.where((c) => !c.archived).toList(),
+      spaceHint: activeSpaceKind,
+    );
+    if (matched == null) {
+      return null;
+    }
+    if (activeSpaceKind != null && !matched.appliesTo(activeSpaceKind)) {
+      return null;
+    }
+    return matched;
   }
 
   static AiParsedCommand? parseJsonResponse({
@@ -74,163 +478,334 @@ Schema:
     required AiContext context,
     required String engineSource,
   }) {
+    final map = _decodeJsonObject(jsonText);
+    if (map == null) {
+      return null;
+    }
+
+    final intent = (map['intent'] ?? '').toString().trim().toLowerCase();
+    if (!const <String>{
+      'add',
+      'remove',
+      'aggregate',
+      'report',
+      'help',
+    }.contains(intent)) {
+      return null;
+    }
+
+    final spaces = <String, Space>{
+      for (final space in context.spaces)
+        if (!space.archived) space.id: space,
+    };
+    final accounts = <String, Account>{
+      for (final account in context.accounts)
+        if (!account.archived) account.id: account,
+    };
+    final categories = <String, Category>{
+      for (final category in context.categories)
+        if (!category.archived) category.id: category,
+    };
+
+    final space = _readId(
+      map['spaceId'],
+      spaces.keys.toSet(),
+      allowAll: intent != 'add',
+    );
+    final account = _readId(map['accountId'], accounts.keys.toSet());
+    final toAccount = _readId(map['toAccountId'], accounts.keys.toSet());
+    final category = _readId(map['categoryId'], categories.keys.toSet());
+    if (!space.ok || !account.ok || !toAccount.ok || !category.ok) {
+      return null;
+    }
+
+    final date = _readDateKey(map['dateKey']);
+    final start = _readDateKey(map['startDateKey']);
+    final end = _readDateKey(map['endDateKey']);
+    if (!date.ok || !start.ok || !end.ok) {
+      return null;
+    }
+    if (start.value != null &&
+        end.value != null &&
+        start.value!.compareTo(end.value!) > 0) {
+      return null;
+    }
+
+    final type = _readType(map['type']);
+    final amountMinor = _readAmountMinor(map['amount'], context.currencyCode);
+    final note = _cleanNote(map['note']);
+    final dateRange = start.value != null || end.value != null
+        ? AiDateRange(
+            startDateKey: start.value,
+            endDateKey: end.value,
+            labelEn: '${start.value ?? '...'} → ${end.value ?? '...'}',
+            labelAr: '${start.value ?? '...'} ← ${end.value ?? '...'}',
+          )
+        : null;
+
+    switch (intent) {
+      case 'add':
+        if (type == null || amountMinor == null || amountMinor <= 0) {
+          return null;
+        }
+        if (space.value == null || space.value == 'all') {
+          return null;
+        }
+        final resolvedSpace = spaces[space.value]!;
+        String? resolvedCategoryId;
+        if (type == TxnType.transfer) {
+          if (account.value == null ||
+              toAccount.value == null ||
+              account.value == toAccount.value ||
+              category.value != null) {
+            return null;
+          }
+        } else {
+          if (account.value == null || toAccount.value != null) {
+            return null;
+          }
+          final categoryId = category.value;
+          if (categoryId != null) {
+            final resolvedCategory = categories[categoryId]!;
+            if (!_categoryMatchesType(resolvedCategory, type) ||
+                !resolvedCategory.appliesTo(resolvedSpace.kind)) {
+              return null;
+            }
+          }
+          // Ground the category in the same bilingual synonym map as the
+          // deterministic parser: a small model often confuses food categories.
+          final groundedCategory = BuiltInFinancialNluEngine.matchCategory(
+            rawInput,
+            categories.values.toList(),
+            typeHint: type,
+            spaceHint: resolvedSpace.kind,
+          );
+          resolvedCategoryId =
+              groundedCategory != null &&
+                  groundedCategory.appliesTo(resolvedSpace.kind) &&
+                  _categoryMatchesType(groundedCategory, type)
+              ? groundedCategory.id
+              : categoryId;
+        }
+        return AiAddCommand(
+          draft: AiTransactionDraft(
+            type: type,
+            amountMinor: amountMinor,
+            spaceId: space.value,
+            accountId: account.value,
+            toAccountId: type == TxnType.transfer ? toAccount.value : null,
+            categoryId: resolvedCategoryId,
+            dateKey: date.value ?? dateKey(context.now),
+            note: note,
+            confidence: 0.9,
+          ),
+          rawInput: rawInput,
+          engineSource: engineSource,
+        );
+
+      case 'remove':
+        if (category.value != null &&
+            !_categoryMatchesType(categories[category.value]!, type)) {
+          return null;
+        }
+        final singleDate = date.value;
+        return AiRemoveCommand(
+          filter: AiTransactionFilter(
+            type: type,
+            spaceId: space.value,
+            accountId: account.value,
+            categoryId: category.value,
+            dateRange:
+                dateRange ??
+                (singleDate == null
+                    ? null
+                    : AiDateRange(
+                        startDateKey: singleDate,
+                        endDateKey: singleDate,
+                        labelEn: singleDate,
+                        labelAr: singleDate,
+                      )),
+            exactAmountMinor: amountMinor,
+            noteQuery: note.isEmpty ? null : note,
+            latestOnly: map['latestOnly'] == true,
+          ),
+          rawInput: rawInput,
+          engineSource: engineSource,
+        );
+
+      case 'aggregate':
+        if (category.value != null &&
+            !_categoryMatchesType(categories[category.value]!, type)) {
+          return null;
+        }
+        return AiAggregateCommand(
+          metric: _readMetric(map['metric']),
+          groupBy: _readGroupBy(map['groupBy']),
+          filter: AiTransactionFilter(
+            type: type,
+            spaceId: space.value ?? context.activeSpaceId,
+            accountId: account.value,
+            categoryId: category.value,
+            dateRange:
+                dateRange ?? BilingualParser.defaultMonthRange(context.now),
+          ),
+          rawInput: rawInput,
+          engineSource: engineSource,
+        );
+
+      case 'report':
+        return AiReportCommand(
+          spaceId: space.value ?? context.activeSpaceId,
+          dateRange:
+              dateRange ?? BilingualParser.defaultMonthRange(context.now),
+          rawInput: rawInput,
+          engineSource: engineSource,
+        );
+
+      case 'help':
+        return AiHelpCommand(rawInput: rawInput, engineSource: engineSource);
+    }
+    return null;
+  }
+
+  static Map<String, dynamic>? _decodeJsonObject(String jsonText) {
+    final cleaned = jsonText
+        .trim()
+        .replaceAll(RegExp(r'^```(?:json)?\s*', multiLine: true), '')
+        .replaceAll(RegExp(r'```\s*$', multiLine: true), '')
+        .trim();
     try {
-      final cleaned = jsonText
-          .trim()
-          .replaceAll(RegExp(r'^```json\s*', multiLine: true), '')
-          .replaceAll(RegExp(r'^```\s*', multiLine: true), '')
-          .replaceAll(RegExp(r'```\s*$', multiLine: true), '')
-          .trim();
       final decoded = jsonDecode(cleaned);
       if (decoded is! Map) {
         return null;
       }
-      final map = Map<String, dynamic>.from(decoded);
-      final intent = (map['intent'] ?? '').toString().toLowerCase();
-
-      final validSpaceIds = context.spaces.map((s) => s.id).toSet();
-      final validAccountIds = context.accounts.map((a) => a.id).toSet();
-      final validCategoryIds = context.categories.map((c) => c.id).toSet();
-
-      String? safeSpaceId(Object? v) {
-        final s = v?.toString();
-        if (s == 'all') return 'all';
-        return s != null && validSpaceIds.contains(s) ? s : null;
-      }
-
-      String? safeAccountId(Object? v) {
-        final s = v?.toString();
-        return s != null && validAccountIds.contains(s) ? s : null;
-      }
-
-      String? safeCategoryId(Object? v) {
-        final s = v?.toString();
-        return s != null && validCategoryIds.contains(s) ? s : null;
-      }
-
-      TxnType? safeType(Object? v) {
-        return switch (v?.toString()) {
-          'income' => TxnType.income,
-          'expense' => TxnType.expense,
-          'transfer' => TxnType.transfer,
-          _ => null,
-        };
-      }
-
-      final amountRaw = map['amount'];
-      int? amountMinor;
-      if (amountRaw is num && amountRaw > 0) {
-        amountMinor = parseMoneyToMinor(amountRaw.toString(), context.currencyCode);
-      } else if (amountRaw is String) {
-        amountMinor = parseMoneyToMinor(amountRaw, context.currencyCode);
-      }
-
-      final startKey = map['startDateKey']?.toString();
-      final endKey = map['endDateKey']?.toString();
-      final dateRange = (startKey != null && startKey.isNotEmpty) ||
-              (endKey != null && endKey.isNotEmpty)
-          ? AiDateRange(
-              startDateKey: startKey?.isNotEmpty == true ? startKey : null,
-              endDateKey: endKey?.isNotEmpty == true ? endKey : null,
-              labelEn: '${startKey ?? '...'} → ${endKey ?? '...'}',
-              labelAr: '${startKey ?? '...'} ← ${endKey ?? '...'}',
-            )
-          : null;
-
-      switch (intent) {
-        case 'add':
-          final fallbackSpace = context.activeSpaceId == 'all'
-              ? (context.spaces.isNotEmpty ? context.spaces.first.id : 'space_personal')
-              : context.activeSpaceId;
-          final fallbackAccount =
-              context.accounts.isNotEmpty ? context.accounts.first.id : null;
-          return AiAddCommand(
-            draft: AiTransactionDraft(
-              type: safeType(map['type']) ?? TxnType.expense,
-              amountMinor: amountMinor,
-              spaceId: safeSpaceId(map['spaceId']) ?? fallbackSpace,
-              accountId: safeAccountId(map['accountId']) ?? fallbackAccount,
-              toAccountId: safeAccountId(map['toAccountId']),
-              categoryId: safeCategoryId(map['categoryId']),
-              dateKey: (map['dateKey']?.toString().isNotEmpty ?? false)
-                  ? map['dateKey'].toString()
-                  : dateKey(context.now),
-              note: (map['note'] ?? '').toString().trim(),
-              confidence: 0.85,
-            ),
-            rawInput: rawInput,
-            engineSource: engineSource,
-          );
-        case 'remove':
-          return AiRemoveCommand(
-            filter: AiTransactionFilter(
-              type: safeType(map['type']),
-              spaceId: safeSpaceId(map['spaceId']),
-              accountId: safeAccountId(map['accountId']),
-              categoryId: safeCategoryId(map['categoryId']),
-              dateRange: dateRange,
-              exactAmountMinor: amountMinor,
-              noteQuery: (map['note'] ?? '').toString().trim().isEmpty
-                  ? null
-                  : (map['note'] ?? '').toString().trim(),
-              latestOnly: map['latestOnly'] == true,
-            ),
-            rawInput: rawInput,
-            engineSource: engineSource,
-          );
-        case 'aggregate':
-          final metric = switch (map['metric']?.toString()) {
-            'count' => AiAggregateMetric.count,
-            'average' => AiAggregateMetric.average,
-            'max' => AiAggregateMetric.max,
-            'min' => AiAggregateMetric.min,
-            'net' => AiAggregateMetric.net,
-            'balance' => AiAggregateMetric.balance,
-            'compare' => AiAggregateMetric.compare,
-            'list' => AiAggregateMetric.list,
-            _ => AiAggregateMetric.sum,
-          };
-          final groupBy = switch (map['groupBy']?.toString()) {
-            'category' => AiGroupBy.category,
-            'space' => AiGroupBy.space,
-            'account' => AiGroupBy.account,
-            'month' => AiGroupBy.month,
-            'day' => AiGroupBy.day,
-            _ => AiGroupBy.none,
-          };
-          return AiAggregateCommand(
-            metric: metric,
-            groupBy: groupBy,
-            filter: AiTransactionFilter(
-              type: safeType(map['type']),
-              spaceId: safeSpaceId(map['spaceId']) ?? context.activeSpaceId,
-              accountId: safeAccountId(map['accountId']),
-              categoryId: safeCategoryId(map['categoryId']),
-              dateRange:
-                  dateRange ?? BilingualParser.defaultMonthRange(context.now),
-              noteQuery: (map['note'] ?? '').toString().trim().isEmpty
-                  ? null
-                  : (map['note'] ?? '').toString().trim(),
-            ),
-            rawInput: rawInput,
-            engineSource: engineSource,
-          );
-        case 'report':
-          return AiReportCommand(
-            spaceId: safeSpaceId(map['spaceId']) ?? context.activeSpaceId,
-            dateRange:
-                dateRange ?? BilingualParser.defaultMonthRange(context.now),
-            rawInput: rawInput,
-            engineSource: engineSource,
-          );
-        case 'help':
-          return AiHelpCommand(rawInput: rawInput, engineSource: engineSource);
-        default:
-          return null;
-      }
+      return Map<String, dynamic>.from(decoded);
     } catch (_) {
       return null;
     }
+  }
+
+  static ({bool ok, String? value}) _readId(
+    Object? raw,
+    Set<String> valid, {
+    bool allowAll = false,
+  }) {
+    if (raw == null) {
+      return (ok: true, value: null);
+    }
+    final text = raw.toString().trim();
+    if (text.isEmpty) {
+      return (ok: true, value: null);
+    }
+    final lower = text.toLowerCase();
+    if (lower == 'null' || lower == 'none') {
+      return (ok: true, value: null);
+    }
+    if (_placeholderIds.contains(lower)) {
+      return (ok: false, value: null);
+    }
+    if (allowAll && lower == 'all') {
+      return (ok: true, value: 'all');
+    }
+    if (!valid.contains(text)) {
+      return (ok: false, value: null);
+    }
+    return (ok: true, value: text);
+  }
+
+  static ({bool ok, String? value}) _readDateKey(Object? raw) {
+    if (raw == null) {
+      return (ok: true, value: null);
+    }
+    final text = raw.toString().trim();
+    if (text.isEmpty || text.toLowerCase() == 'null') {
+      return (ok: true, value: null);
+    }
+    final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(text);
+    if (match == null) {
+      return (ok: false, value: null);
+    }
+    final year = int.parse(match.group(1)!);
+    final month = int.parse(match.group(2)!);
+    final day = int.parse(match.group(3)!);
+    final date = DateTime(year, month, day);
+    if (date.year != year || date.month != month || date.day != day) {
+      return (ok: false, value: null);
+    }
+    return (ok: true, value: text);
+  }
+
+  static int? _readAmountMinor(Object? raw, String currencyCode) {
+    if (raw == null) {
+      return null;
+    }
+    if (raw is num) {
+      if (!raw.isFinite || raw <= 0) {
+        return null;
+      }
+      final parsed = parseMoneyToMinor(raw.toString(), currencyCode);
+      return parsed != null && parsed > 0 ? parsed : null;
+    }
+    if (raw is String) {
+      final text = raw.trim();
+      if (text.isEmpty || _placeholderIds.contains(text.toLowerCase())) {
+        return null;
+      }
+      final parsed = parseMoneyToMinor(text, currencyCode);
+      return parsed != null && parsed > 0 ? parsed : null;
+    }
+    return null;
+  }
+
+  static TxnType? _readType(Object? raw) {
+    return switch (raw?.toString().trim().toLowerCase()) {
+      'income' => TxnType.income,
+      'expense' => TxnType.expense,
+      'transfer' => TxnType.transfer,
+      _ => null,
+    };
+  }
+
+  static AiAggregateMetric _readMetric(Object? raw) {
+    return switch (raw?.toString().trim().toLowerCase()) {
+      'count' => AiAggregateMetric.count,
+      'average' => AiAggregateMetric.average,
+      'max' => AiAggregateMetric.max,
+      'min' => AiAggregateMetric.min,
+      'net' => AiAggregateMetric.net,
+      'balance' => AiAggregateMetric.balance,
+      'compare' => AiAggregateMetric.compare,
+      'list' => AiAggregateMetric.list,
+      _ => AiAggregateMetric.sum,
+    };
+  }
+
+  static AiGroupBy _readGroupBy(Object? raw) {
+    return switch (raw?.toString().trim().toLowerCase()) {
+      'category' => AiGroupBy.category,
+      'space' => AiGroupBy.space,
+      'account' => AiGroupBy.account,
+      'month' => AiGroupBy.month,
+      'day' => AiGroupBy.day,
+      _ => AiGroupBy.none,
+    };
+  }
+
+  static bool _categoryMatchesType(Category category, TxnType? type) {
+    if (type == null || type == TxnType.transfer) {
+      return true;
+    }
+    return type == TxnType.income
+        ? category.kind == CategoryKind.income
+        : category.kind == CategoryKind.expense;
+  }
+
+  static String _cleanNote(Object? raw) {
+    final text = (raw ?? '').toString().trim();
+    if (text.isEmpty || _placeholderIds.contains(text.toLowerCase())) {
+      return '';
+    }
+    return text;
   }
 }
 
@@ -244,8 +819,8 @@ class HybridLocalAiEngine implements LocalAiEngine {
     BuiltInFinancialNluEngine? nluEngine,
     LocalLlmRuntime? llmRuntime,
     this.mode = AiEngineMode.builtInNlu,
-  })  : _nlu = nluEngine ?? const BuiltInFinancialNluEngine(),
-        _llm = llmRuntime ?? const UnconfiguredLocalLlmRuntime();
+  }) : _nlu = nluEngine ?? const BuiltInFinancialNluEngine(),
+       _llm = llmRuntime ?? const UnconfiguredLocalLlmRuntime();
 
   final BuiltInFinancialNluEngine _nlu;
   final LocalLlmRuntime _llm;
@@ -257,12 +832,14 @@ class HybridLocalAiEngine implements LocalAiEngine {
       : _nlu.id;
 
   @override
-  String get displayNameEn => mode == AiEngineMode.hybridLocalLlm && _llm.isReady
+  String get displayNameEn =>
+      mode == AiEngineMode.hybridLocalLlm && _llm.isReady
       ? 'Hybrid (NLU + Local LLM)'
       : _nlu.displayNameEn;
 
   @override
-  String get displayNameAr => mode == AiEngineMode.hybridLocalLlm && _llm.isReady
+  String get displayNameAr =>
+      mode == AiEngineMode.hybridLocalLlm && _llm.isReady
       ? 'هجين (محرك مدمج + نموذج محلي)'
       : _nlu.displayNameAr;
 
@@ -273,7 +850,8 @@ class HybridLocalAiEngine implements LocalAiEngine {
   }) async {
     final nluResult = await _nlu.parse(input: input, context: context);
 
-    final shouldEscalate = mode == AiEngineMode.hybridLocalLlm &&
+    final shouldEscalate =
+        mode == AiEngineMode.hybridLocalLlm &&
         _llm.isReady &&
         (nluResult is AiUnknownCommand ||
             (nluResult is AiAddCommand && nluResult.draft.confidence < 0.7));
@@ -283,7 +861,7 @@ class HybridLocalAiEngine implements LocalAiEngine {
     }
 
     final jsonOutput = await _llm.completeJson(
-      systemPrompt: LocalLlmSchema.buildSystemPrompt(context),
+      systemPrompt: LocalLlmSchema.buildSystemPrompt(context, userInput: input),
       userInput: input,
     );
 
