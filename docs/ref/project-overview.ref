@@ -1,0 +1,229 @@
+# Rofin — project overview and change log
+
+- Updated: 2026-12-08
+- Base commit: `d5622c8` plus this docs refresh (`master`)
+- Status: core finance app complete; offline assistant, voice input, and a
+  gated local-LLM spike implemented. AI completion and device validation are
+  still in progress.
+- Purpose: one-page reference for the current structure, shipped features,
+  commit history, known gaps, and the next step.
+
+## 1. Product snapshot
+
+Rofin is a private, Arabic-first personal and small-business finance tracker.
+All data stays on the device. There is no account, server, sync, telemetry, or
+network dependency.
+
+| Area | Current state |
+| --- | --- |
+| Platforms | Android is the target; Linux desktop is the development preview |
+| Storage | Hive CE boxes encrypted with AES-256; key in platform secure storage |
+| Lock | Device biometric / PIN / pattern through `local_auth`; debug Linux bypass |
+| Languages | Arabic default, full English; Western digits |
+| Theme | Material 3, light / dark / system |
+| Backup | Encrypted `.rofin` backup, restore with rollback, UTF-8 CSV export |
+| AI | Deterministic bilingual NLU by default; optional on-device STT and LLM |
+
+## 2. Current app structure
+
+```text
+lib/
+  app.dart                     app root, theme, locale, lock gate
+  bootstrap.dart               Hive open, key load, seeding, recurring posting
+  router/app_router.dart       go_router graph and onboarding redirect
+  core/
+    ai/                        assistant domain (13 files, currently flat)
+      ai_models.dart           commands, drafts, date ranges, context
+      bilingual_parser.dart    Arabic/English amounts, dates, intents
+      built_in_nlu_engine.dart deterministic command parser
+      financial_query_executor.dart  read-only queries and write payloads
+      local_ai_engine.dart     LocalAiEngine interface
+      local_llm_adapter.dart   hybrid engine + JSON contract/parser
+      local_model_manager.dart STT/LLM file import and bundled-asset scan
+      offline_voice_service.dart sherpa-onnx + record worker isolate
+      assistant_settings.dart  persisted assistant/STT/LLM configuration
+      llm/
+        fllama_local_llm_runtime.dart  gated llama.cpp runtime
+        runtime_platform*.dart         platform capability gate
+    database/                  Hive CE, repositories, seed data
+    models/                    immutable models and enums
+    providers/                 Riverpod repositories, settings, derived data
+    security/                  key store, device auth, secure screen
+    services/                  finance, recurring, backup, CSV, references
+    theme/                     palette, typography, Material 3 themes
+    utils/                     money, dates, currency, digits, localization
+    widgets/                   shared UI building blocks
+  features/
+    assistant/                 chat UI, preview/confirm cards, settings sheet
+    dashboard/ transactions/ accounts/ categories/ spaces/
+    budgets/ recurring/ reports/ backup/ settings/ onboarding/ lock/ shell/
+  l10n/                        ARB sources and generated localizations
+```
+
+Design rules:
+
+- `features/*` depend on `core/*`; `core/*` never imports a feature.
+- `core/ai/llm` is the only area that imports `fllama_cpp`.
+- The assistant reuses the existing transaction repository, finance service,
+  models, and validation rules. Voice does not introduce a parallel ledger.
+- No Hive schema change was needed for assistant writes.
+
+The proposed split of `core/ai` into `nlu/`, `execution/`, `llm/`, `voice/`,
+`settings/`, and `storage/` is documented in
+`docs/ref/phase-1-local-llm-runtime.ref` but has **not** been executed. The
+current flat layout is intentional until the AI phases settle.
+
+## 3. Feature map
+
+### Core finance
+
+- Personal and business spaces plus an "All" view.
+- Cash, bank, wallet, savings, and credit-style accounts with opening balances,
+  archive, and guarded deletion.
+- Income, expense, and transfer transactions; transfers are never income.
+- Bilingual categories, notes, dates, search, and filters.
+- Monthly budgets per space/category with live progress.
+- Recurring rules posted on launch and manually on demand.
+- Dashboard totals, recent activity, budget health, quick actions.
+- Six-month reports, category breakdown, month-over-month comparison.
+- Encrypted backup/restore, CSV export, startup recovery screen.
+
+### Assistant
+
+- Text commands in Arabic or English for add, remove, aggregate, report, and
+  help.
+- Read-only queries: sums, counts, averages, min/max, net, balance, breakdowns,
+  comparisons, lists, and shareable summaries.
+- Writes always show a preview and require **Confirm & save**; deletes require
+  selection and confirmation; both support undo.
+- **Edit in form** opens the normal transaction editor with the parsed draft.
+- Assistant state is in memory only; conversations are not persisted.
+
+### Voice
+
+- Optional microphone input using `record` (16 kHz mono PCM) and
+  `sherpa-onnx` speech recognition in a worker isolate.
+- Supported model layouts: Whisper encoder/decoder + `tokens.txt`, or a
+  single-file SenseVoice / Paraformer ONNX model + `tokens.txt`.
+- Imported models are copied into `rofin_models/` in the app documents
+  directory. No model is bundled in the repository or APK.
+- No live transcript: the UI shows a waveform/timer, then the final text.
+- No audio or transcript is written to Hive or disk.
+- Android declares `RECORD_AUDIO`; no `INTERNET` permission.
+
+### Optional local LLM
+
+- `HybridLocalAiEngine` always runs deterministic NLU first. It escalates only
+  for unknown commands or add commands with confidence below `0.7`.
+- The llama.cpp runtime (`fllama_cpp` 1.4.0) is compiled in but **disabled by
+  default**. Enable it with
+  `--dart-define=ROFIN_ENABLE_LLM_RUNTIME=true`.
+- The user attaches a local `.gguf` file; the runtime constrains output with a
+  JSON schema and records TTFT, total time, tokens/second, and RSS.
+- The runtime has no unload API; the model stays resident for the process
+  lifetime. This is the main reason Phase 2 needs a memory/capability gate.
+
+## 4. Commit history
+
+The published history was not rewritten. New work is added as small, scoped
+commits.
+
+| Commit | Date | Scope | Size |
+| --- | --- | --- | --- |
+| `fb234d0` | 2026-11-24 | Initial Flutter template | 64 files, +2,531 |
+| `176602c` | 2026-11-24 | Main finance features: models, storage, shell, core screens | 80 files, +16,162 / -208 |
+| `56cd7fb` | 2026-11-25 | Recurring, settings, backup/restore flows | 21 files, +3,430 / -79 |
+| `7c4dec9` | 2026-11-26 | Management flows, branding, startup recovery, README | 42 files, +1,663 / -262 |
+| `37ce1bf` | 2026-12-08 | Offline bilingual assistant, query executor, voice STT, UI | 36 files, +9,831 / -8 |
+| `89c9a6c` | 2026-12-08 | Gated fllama local-LLM runtime, schema, metrics, tests, ref | 11 files, +1,184 / -2 |
+| `a59673d` | 2026-12-08 | Arabic relative date-range parsing fix | 1 file, +22 / -10 |
+| `9eddfba` | 2026-12-08 | Voice amplitude teardown + assistant widget test stability | 2 files, +111 / -19 |
+
+The 2026-12-08 commits are the "new features" relative to the earlier app
+structure. The assistant commit is the product feature; the fllama commit is an
+isolated spike behind a compile-time flag. The last two commits are fixes found
+while verifying that feature, not new scope.
+
+## 5. Quality, builds, and verification
+
+| Check | State |
+| --- | --- |
+| `fvm flutter analyze` | Clean at `d5622c8` |
+| Test suite | 45 passed, 1 skipped (LLM runtime smoke test without a model), verified 2026-12-08 |
+| LLM schema tests | Pass without a model |
+| LLM runtime smoke test | Skipped unless `ROFIN_LLM_MODEL_PATH` is supplied |
+| Release APK (fat) | `app-release.apk`, 185.8 MB, 3 ABIs, built 2026-12-08 |
+| Release APK (arm64) | `app-arm64-v8a-release.apk`, 70.2 MB, built 2026-12-08 — the sideload artifact |
+| APK permissions | `USE_BIOMETRIC`, `RECORD_AUDIO`, `USE_FINGERPRINT`; **no `INTERNET`** |
+| 16 KB alignment | `zipalign -c -P 16` passes; arm64 ELF `LOAD` segments are `0x4000` |
+| APK signing | Debug key (`versionName 0.1.0`, `targetSdk 36`) — fine for personal sideload |
+| Linux release bundle | `build/linux/x64/release/bundle`, 29 MB, from 2026-11-26; stale |
+| Android device test | Not available in this environment |
+| iOS/macOS runners | Not present |
+
+## 6. Known gaps and risks
+
+### AI correctness
+
+- The current LLM prompt misclassifies expenses as income, emits literal
+  `"string"` IDs, and drops notes. A few-shot prompt experiment fixed most of
+  the Arabic command and all but one ID in English.
+- The full space/account/category catalog is sent in every prompt; prefill
+  dominates on a weak CPU.
+- No golden evaluation set yet; accuracy claims are anecdotal.
+
+### AI lifecycle and memory
+
+- No stable `LocalLlmManager`; the provider recreates the runtime when the model
+  path changes.
+- No RAM/ABI/storage capability gate; settings can select hybrid mode even when
+  the build flag is off or the model is missing.
+- The STT worker stays resident after transcription and can compete with the
+  LLM on a 3 GB phone.
+- `fllama` 1.4.0 has no model unload; "idle unload" is not implementable
+  in-process without a fork or a separate process.
+
+### Product and distribution
+
+- No speech or LLM model is bundled; both are user-imported today.
+- Model distribution (bundle vs import vs asset pack), APK size, ABI gating,
+  and the LFM/Qwen license choice are unresolved.
+- The fat APK is 185.8 MB because it contains arm64-v8a, armeabi-v7a, and
+  x86_64. Use `--split-per-abi`; the arm64 APK is 70.2 MB. `libonnxruntime.so`
+  and the llama/ggml libraries dominate the size.
+- The release APK is debug-signed; a personal sideload is fine, but configure a
+  keystore before distributing it.
+- The UI string now says GGUF only; the old TFLite mention was removed because
+  the runtime does not execute TFLite.
+
+### Platform
+
+- No real low-memory Android device is available for biometric, microphone,
+  model-load, memory, or latency validation.
+- Linux cannot exercise `local_auth`; debug builds bypass the lock.
+
+## 7. Recommended next step
+
+**Do Phase 1.5 (prompt correctness) before Phase 2 (lifecycle).** The runtime
+is mechanically sound; the current blocker is semantic accuracy. Concretely:
+
+1. Replace the full-catalog prompt with a compact, pre-filtered catalog and
+   few-shot Arabic/English examples.
+2. Require IDs to come from the provided lists; reject free-form IDs in the
+   parser.
+3. Re-run `test/llm_runtime_smoke_test.dart` with LFM2.5-350M Q4 and compare
+   cold/warm TTFT, tokens/second, and RSS against the Phase 1 baseline.
+4. Then run the on-device spike on an arm64 3 GB Android device.
+5. Only after that add the stable manager, RAM/ABI gate, STT worker release,
+   and truthful availability states.
+
+The detailed phase plan, acceptance gates, and open decisions are in
+`docs/ref/ai-completion-plan.ref`.
+
+## 8. Related references
+
+- `docs/ref/phase-1-local-llm-runtime.ref` — runtime spike, model research,
+  measurements, and Phase 2 notes.
+- `docs/ref/ai-completion-plan.ref` — phased plan to finish the assistant and
+  voice feature.
+- `README.md` — user-facing setup, build, signing, and privacy documentation.

@@ -1,0 +1,226 @@
+# Rofin AI — completion plan
+
+- Updated: 2026-12-08
+- Scope: finish the offline assistant and voice feature without cloud calls,
+  accounts, or network dependencies.
+- Current state: text commands, deterministic NLU, read-only queries, write
+  preview/confirm/undo, optional offline STT, and a gated local-LLM spike are
+  implemented. Accuracy, lifecycle, device validation, and packaging remain.
+
+## 1. Goal and non-goals
+
+Goal: a user can type or speak an Arabic or English financial command, see a
+correct preview, confirm it, and get a correct read-only answer — entirely on
+the device.
+
+Non-goals:
+
+- Cloud ASR, cloud LLM, API keys, telemetry, or model downloads.
+- A separate app password or account system.
+- Silent writes. Every mutation requires an explicit confirmation.
+- Live streaming transcription in v1. Whisper is non-streaming; show a
+  waveform/timer, then the final transcript.
+
+## 2. Current baseline
+
+| Layer | Implemented | Evidence |
+| --- | --- | --- |
+| Text assistant | Add/remove/aggregate/report/help | `bilingual_parser.dart`, `built_in_nlu_engine.dart`, `financial_query_executor.dart` |
+| Write safety | Preview card, confirm, undo, edit in form | `assistant_controller.dart`, `assistant_cards.dart` |
+| Read-only queries | Sum/count/avg/min/max/net/balance/compare/list | `financial_query_executor.dart` |
+| Voice capture | 16 kHz PCM via `record` | `offline_voice_service.dart` |
+| Offline STT | `sherpa_onnx` worker isolate; Whisper / SenseVoice / Paraformer | `offline_voice_service.dart` |
+| Model import | Copy to app documents; no model bundled | `local_model_manager.dart` |
+| Optional LLM | `fllama_cpp` 1.4.0, JSON schema, metrics, compile-time flag | `lib/core/ai/llm/` |
+| Tests | NLU, executor, schema, assistant widget flow, smoke test | `test/`, `integration_test/` |
+
+Important: the default engine is deterministic NLU. The local LLM is an
+optional escalation path, not the product's only parser.
+
+## 3. Decisions already locked
+
+- **Offline only.** No `INTERNET` permission; only `RECORD_AUDIO` is added for
+  voice.
+- **Deterministic first.** The built-in NLU handles known commands; the LLM is
+  consulted only for unknown commands or low-confidence adds.
+- **Validated LLM output.** JSON-schema-constrained output is re-parsed by
+  `LocalLlmSchema`; invalid output falls back to NLU.
+- **Mandatory confirmation.** LLM or NLU output can only create a draft; the
+  user confirms before a transaction is written.
+- **STT in a worker isolate.** Recognition never blocks the UI isolate.
+- **No transcript persistence.** Audio and transcripts stay in memory.
+- **Text mode is the fallback.** It works on Linux and on devices without a
+  speech model.
+- **Do not bundle a model yet.** Model choice and distribution stay open until
+  accuracy and memory gates pass.
+
+## 4. Completion phases
+
+### Phase 1.5 — prompt correctness (1–2 days)
+
+The runtime is mechanically sound; the current prompt is semantically wrong.
+
+Tasks:
+
+- Replace the full space/account/category catalog with a compact, pre-filtered
+  list for the utterance.
+- Add few-shot Arabic and English examples, including expense vs income,
+  transfers, and relative dates.
+- Require IDs to be selected from the provided lists. Reject literal
+  `"string"`, unknown IDs, and free-form account/category names in the parser.
+- Keep the note field; do not reduce `"spent 80 on coffee"` to `"spent"`.
+- Re-run the Linux smoke test and record cold/warm TTFT, tokens/second, and
+  RSS against the Phase 1 baseline.
+
+Exit criteria:
+
+- Arabic `أضف 250 جنيه غداء اليوم` → expense, 250 EGP, dining, correct space.
+- English `spent 80 EGP on coffee today` → expense, 80 EGP, dining/coffee,
+  correct account.
+- Schema-valid JSON on every run; no literal placeholder IDs.
+- Prompt token count reduced from the ~785-token baseline.
+
+### Phase 2 — lifecycle and capability (3–5 days)
+
+Tasks:
+
+- Add a stable `LocalLlmManager` owning one runtime per process, with explicit
+  model-path changes and a single-flight queue.
+- Add a device capability gate: total/available RAM, ABI (arm64), and free
+  storage. Skip LLM escalation below a safe memory floor.
+- Release the STT worker after transcription or an idle timeout; recreate it on
+  the next mic tap. STT and LLM must not both stay resident on a 3 GB phone.
+- Validate imported GGUF files (magic bytes, minimum size, existence on
+  startup); fall back to NLU with a visible configuration warning.
+- Make settings truthful: show `disabled by build`, `no model`, `unsupported
+  device`, `low memory`, or `ready`. Do not allow hybrid mode to look active
+  when it cannot run.
+- Persist the last `LlmRuntimeMetrics` for a diagnostics section.
+
+Exit criteria:
+
+- No OOM or ANR on a 3 GB arm64 device with the selected model.
+- Hybrid mode either works or explains exactly why it is unavailable.
+- Disabling the build flag leaves behavior identical to the NLU-only build.
+- STT worker memory is released between commands.
+
+### Phase 3 — evaluation (1–1.5 weeks)
+
+Build a 150–200 case golden set covering:
+
+- Arabic and English, MSA and Egyptian/Gulf colloquial.
+- Expenses, income, transfers, deletes, aggregates, reports, balances.
+- Relative dates (today, yesterday, last month, last 3 months).
+- Amount formats: digits, Arabic-Indic digits, spoken numbers, decimals.
+- Ambiguous commands and missing fields.
+- Adversarial inputs: prompt injection, unsupported language, huge numbers.
+
+Compare at least:
+
+- Deterministic NLU only.
+- LFM2.5-350M Q4 (if license acceptable).
+- Qwen3-0.6B Q4_K_M (Apache-2.0 fallback).
+
+Metrics:
+
+- Amount accuracy ≥ 95%.
+- Intent accuracy ≥ 90%.
+- End-to-end command accuracy ≥ 85%.
+- JSON validity 100% after schema parsing.
+- p95 latency and peak RSS on the target device.
+
+Pick the smallest model that passes. Do not choose a model on benchmark size
+alone.
+
+### Phase 4 — packaging and polish (3–5 days)
+
+Tasks:
+
+- Decide distribution: bundle the selected model, import it, or ship an
+  optional asset pack. For a personal sideload APK, bundling is acceptable once
+  the model passes the gates.
+- Release build verified 2026-12-08: arm64 APK 70.2 MB (fat 185.8 MB),
+  arm64-only split, no `INTERNET` permission, 16 KB ZIP and ELF alignment
+  pass. Rebuild after the model decision and verify the final size.
+- Document storage use (model plus working copy) and provide a clear delete
+  path.
+- Add onboarding/setup copy for voice and hybrid mode.
+- Add regression tests for the selected model path and the fallback states.
+
+## 5. Acceptance gates
+
+### Correctness
+
+- Amount extraction ≥ 95%.
+- Intent classification ≥ 90%.
+- End-to-end command accuracy ≥ 85%.
+- Every write shows a preview; no write occurs without confirmation.
+- Invalid LLM output never crashes the assistant and always falls back.
+
+### Voice
+
+- At least 30–50 recorded commands across Arabic and English.
+- The selected STT model meets the same amount/intent/end-to-end gates.
+- No transcript or audio is persisted.
+- Text mode works when the model is missing, the permission is denied, or the
+  device is unsupported.
+
+### Memory and performance
+
+- No OOM kill on a 3 GB arm64 device.
+- Cold TTFT and tokens/second recorded on the target device.
+- Peak RSS stays within the device budget with STT released.
+- No UI jank during recording or inference.
+
+### Privacy and release
+
+- Release manifest has no `INTERNET` permission.
+- Only `RECORD_AUDIO` is added for voice.
+- Models are loaded from app-private storage; no network fetch.
+- Release APK is signed with a real upload key, not the debug key.
+
+## 6. Immediate next step
+
+**Start with Phase 1.5, not Phase 2 or model bundling.** The current LLM
+answers are structurally valid but semantically wrong; adding lifecycle code
+around an inaccurate prompt would hide the real blocker.
+
+Concrete sequence:
+
+1. Update `LocalLlmSchema.buildSystemPrompt` with a compact catalog and
+   few-shot examples.
+2. Tighten `LocalLlmSchema.parseJsonResponse` to reject IDs not present in the
+   context and to preserve notes.
+3. Run:
+
+   ```sh
+   LD_LIBRARY_PATH=build/native_assets/linux \
+   fvm flutter test test/llm_runtime_smoke_test.dart \
+     --dart-define=ROFIN_LLM_MODEL_PATH=/path/to/LFM2.5-350M-Q4_0.gguf
+   ```
+
+4. Record the new prompt tokens, TTFT, tokens/second, and RSS.
+5. Run the arm64 3 GB device spike.
+6. Only then implement `LocalLlmManager`, the capability gate, and STT worker
+   release.
+
+## 7. Open decisions
+
+| Decision | Options | Recommendation |
+| --- | --- | --- |
+| Model distribution | Bundle / import / asset pack | Decide after Phase 3; import is fine for development |
+| LLM license | LFM Open License v1.0 / Apache-2.0 Qwen3 | Prefer Apache-2.0 unless LFM accuracy is clearly better |
+| STT model | Whisper base int8 / small int8 / tiny | Benchmark base vs small; tiny is likely too weak |
+| LLM model | LFM2.5-350M / Qwen3-0.6B | Golden-set results and 3 GB memory decide |
+| Hybrid default | Off / on when ready | Keep off until the capability gate is truthful |
+| Conversation history | Memory only / persisted | Keep memory only for v1 |
+
+## 8. Definition of done
+
+- Text and voice commands work offline in Arabic and English.
+- The selected models pass the accuracy gates on a real 3 GB Android device.
+- Every write is previewed, confirmed, and undoable.
+- The assistant falls back safely when models, permissions, or memory are
+  unavailable.
+- The release APK has no `INTERNET` permission and is signed for sideloading.
+- The README and `docs/ref/*.ref` describe the shipped behavior, not a plan.

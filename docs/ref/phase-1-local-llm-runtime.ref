@@ -1,11 +1,15 @@
 # Phase 1 — Local LLM runtime spike (conversation reference)
 
 - Date: 2026-12-08
-- Project: `rofin` (`/home/kz/Desktop/rofin-project/ro_fin`)
+- Project: `rofin` (`/home/kz/Desktop/micro-fin-project/ro_fin`)
 - Branch: `master`
 - Scope: Phase 1 only — add a gated llama.cpp runtime for on-device testing.
 - Status: implemented, analyzer clean; on-device inference still needs a real
   low-memory Android device and a GGUF model.
+- Update 2026-12-08: the two pre-existing test failures noted in §10 are fixed;
+  the full suite is 45 passed and 1 skipped (LLM smoke test without a model).
+  See `docs/ref/project-overview.ref` for the current snapshot and
+  `docs/ref/ai-completion-plan.ref` for the completion plan.
 
 ## 1. Original objective
 
@@ -317,17 +321,16 @@ VM smoke test above avoids that by running the runtime directly.
 - LFM license threshold needs a product/legal decision.
 - The `fllama` bundled llama.cpp revision must be verified against LFM2.5.
 - `fllama_cpp` 1.4.0 ships prebuilt `android-arm`, `android-arm64`, and
-  `android-x64` libraries, so arm64 is covered. The remaining Android checks
-  are 16 KB page alignment and the minimum SDK level; gate the feature to
-  arm64 if a 32-bit device is too slow.
-- `test/ai_nlu_test.dart` has an unrelated, pre-existing date-range failure
-  for `'تقرير اخر 3 شهور'` on the current date; it is not caused by this
-  phase.
-- `test/assistant_widget_test.dart` has an unrelated, pre-existing failure at
-  `Saved to transactions` (the confirm tap saves the transaction but the
-  committed card is not found in time). It reproduces on a clean `HEAD`
-  worktree without this phase's changes, so it is not caused by the runtime.
-  The test process also lingers after the failure on both trees.
+  `android-x64` libraries, so arm64 is covered. The 2026-12-08 release check
+  passed 16 KB ZIP and arm64 ELF `LOAD` alignment, and the APK has no
+  `INTERNET` permission. The minimum SDK level still needs a device check.
+- The Arabic relative-date parser used `\b`, which does not create a word
+  boundary around Arabic letters in Dart. `'تقرير اخر 3 شهور'` now parses
+  correctly after switching to whitespace/end anchors.
+- The assistant widget test now uses an in-memory transactions repository so
+  Hive disk writes cannot outlive the fake test clock.
+- Voice amplitude-subscription cancellation is detached rather than awaited,
+  so the UI is not blocked while the stream closes.
 
 ## 11. Next-phase roadmap (Phase 2 discussion)
 
@@ -383,8 +386,10 @@ Phase 2 should document that choice rather than pretend unload exists.
   a 150–200 case golden set comparing LFM2.5-350M vs Qwen3-0.6B on field
   accuracy, JSON validity, p95 latency, and RSS.
 - **Phase 4 — productization.** Model distribution (bundle vs user import vs
-  asset pack), LFM vs Apache-2.0 licensing decision, APK size/ABI/16 KB page
-  alignment, arm64 gating, and low-memory UX.
+  asset pack), LFM vs Apache-2.0 licensing decision, arm64 runtime gating, and
+  low-memory UX. The release-build check is done: arm64 APK 70.2 MB, no
+  `INTERNET`, 16 KB ZIP and ELF alignment pass. Remaining: decide whether a
+  model ships with the app and how.
 
 ### Recommended order
 
@@ -393,6 +398,9 @@ Phase 2 should document that choice rather than pretend unload exists.
 3. Phase 2 lifecycle/capability.
 4. Phase 3 golden-set evaluation.
 5. Phase 4 productization.
+
+The detailed task list and acceptance gates are in
+`docs/ref/ai-completion-plan.ref`.
 
 ## 12. Commit message for this phase
 
