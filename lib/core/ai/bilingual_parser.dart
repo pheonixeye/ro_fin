@@ -102,7 +102,7 @@ abstract final class BilingualParser {
         .replaceAll(RegExp(r'\b\d{4}-\d{1,2}-\d{1,2}\b'), ' ')
         .replaceAll(RegExp(r'\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b'), ' ')
         .replaceAll(
-          RegExp(r'\b(?:last|اخر)\s+\d+\s+(?:days?|weeks?|months?|years?|ايام|يوم|اسابيع|اسبوع|شهور|شهر|سنوات|سنه)\b'),
+          RegExp(r'(?:^|\s)(?:last|اخر)\s+\d+\s+(?:days?|weeks?|months?|years?|ايام|يوم|اسابيع|اسبوع|شهور|شهر|سنوات|سنه)(?=\s|$)'),
           ' ',
         )
         .replaceAll(
@@ -110,10 +110,13 @@ abstract final class BilingualParser {
           ' ',
         )
         .replaceAll(
-          RegExp(r'\b(?:من|منذ|قبل)\s+\d+\s+(?:ايام|يوم|اسابيع|اسبوع|شهور|شهر)\b'),
+          RegExp(r'(?:^|\s)(?:من|منذ|قبل)\s+\d+\s+(?:ايام|يوم|اسابيع|اسبوع|شهور|شهر)(?=\s|$)'),
           ' ',
         )
-        .replaceAll(RegExp(r'\b(?:شهر|month)\s+\d{1,2}\b'), ' ');
+        .replaceAll(
+          RegExp(r'(?:^|\s)(?:شهر|month)\s+\d{1,2}(?=\s|$)'),
+          ' ',
+        );
 
     // 1. Numeric with optional k / thousand / ألف multiplier + half ("ونص")
     final numericPattern = RegExp(
@@ -262,7 +265,9 @@ abstract final class BilingualParser {
     for (final entry in _monthNames.entries) {
       final mName = entry.key;
       final mNum = entry.value;
-      final dayBefore = RegExp('\\b(\\d{1,2})\\s+$mName\\b').firstMatch(normalized);
+      final dayBefore = RegExp(
+        '(?:^|\\s)(\\d{1,2})\\s+${RegExp.escape(mName)}(?=\\s|\$)',
+      ).firstMatch(normalized);
       if (dayBefore != null) {
         final day = int.tryParse(dayBefore.group(1)!);
         if (day != null && day >= 1 && day <= 31) {
@@ -272,7 +277,9 @@ abstract final class BilingualParser {
           );
         }
       }
-      final dayAfter = RegExp('\\b$mName\\s+(\\d{1,2})\\b').firstMatch(normalized);
+      final dayAfter = RegExp(
+        '(?:^|\\s)${RegExp.escape(mName)}\\s+(\\d{1,2})(?=\\s|\$)',
+      ).firstMatch(normalized);
       if (dayAfter != null) {
         final day = int.tryParse(dayAfter.group(1)!);
         if (day != null && day >= 1 && day <= 31) {
@@ -416,8 +423,9 @@ abstract final class BilingualParser {
     // Last N months ("last 3 months", "اخر 3 شهور")
     final lastMonthsEn = RegExp(r'\blast\s+(\d+)\s+months?\b')
         .firstMatch(normalized);
-    final lastMonthsAr = RegExp(r'\bاخر\s+(\d+)\s+(?:شهور|شهر|اشهر)\b')
-        .firstMatch(normalized);
+    final lastMonthsAr =
+        RegExp(r'(?:^|\s)اخر\s+(\d+)\s+(?:شهور|شهر|اشهر)(?=\s|$)')
+            .firstMatch(normalized);
     final monthsMatch = lastMonthsEn ?? lastMonthsAr;
     if (monthsMatch != null) {
       final count = int.tryParse(monthsMatch.group(1)!)?.clamp(1, 36);
@@ -439,7 +447,8 @@ abstract final class BilingualParser {
     // Last N days ("last 7 days", "اخر 7 ايام")
     final lastDaysEn = RegExp(r'\blast\s+(\d+)\s+days?\b').firstMatch(normalized);
     final lastDaysAr =
-        RegExp(r'\bاخر\s+(\d+)\s+(?:ايام|يوم)\b').firstMatch(normalized);
+        RegExp(r'(?:^|\s)اخر\s+(\d+)\s+(?:ايام|يوم)(?=\s|$)')
+            .firstMatch(normalized);
     final daysMatch = lastDaysEn ?? lastDaysAr;
     if (daysMatch != null) {
       final count = int.tryParse(daysMatch.group(1)!)?.clamp(1, 365);
@@ -618,7 +627,8 @@ abstract final class BilingualParser {
 
     // "month 11" / "شهر 11"
     final monthNumMatch =
-        RegExp(r'\b(?:month|شهر)\s+(\d{1,2})\b').firstMatch(normalized);
+        RegExp(r'(?:^|\s)(?:month|شهر)\s+(\d{1,2})(?=\s|$)')
+            .firstMatch(normalized);
     if (monthNumMatch != null) {
       final m = int.tryParse(monthNumMatch.group(1)!);
       if (m != null && m >= 1 && m <= 12) {
@@ -640,7 +650,9 @@ abstract final class BilingualParser {
 
     // Named month ("November", "نوفمبر") with optional year
     for (final entry in _monthNames.entries) {
-      final regex = RegExp('\\b${entry.key}(?:\\s+(\\d{4}))?\\b');
+      final regex = RegExp(
+        '(?:^|\\s)${RegExp.escape(entry.key)}(?:\\s+(\\d{4}))?(?=\\s|\$)',
+      );
       final match = regex.firstMatch(normalized);
       if (match != null) {
         final explicitYear =
