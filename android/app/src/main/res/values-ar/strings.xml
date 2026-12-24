@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">روفن</string>
+    <string name="app_name">فهيم افندي</string>
     <string name="floating_assistant_notification_title">مساعد روفن السريع</string>
     <string name="floating_assistant_notification_text">زر الميكروفون العائم مفعّل</string>
     <string name="floating_assistant_channel_name">المساعد العائم</string>
