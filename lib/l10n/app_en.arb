@@ -551,6 +551,16 @@
       }
     }
   },
+  "floatingAssistantSection": "Floating assistant button",
+  "floatingAssistantToggleHint": "Show a movable mic button over other apps. Tap it to speak a command without opening Rofin.",
+  "floatingAssistantPermissionDenied": "Overlay permission is required to show the floating button.",
+  "floatingAssistantEnableFailed": "Could not start the floating button.",
+  "floatingAssistantNeedModel": "Set up a speech model first, then enable the floating button.",
+  "quickAssistantTitle": "Quick assistant",
+  "quickAssistantLocked": "Unlock to use the quick assistant",
+  "quickAssistantListeningHint": "Speak your command, then tap Stop & transcribe.",
+  "quickAssistantSpeakAgain": "Speak again",
+  "quickAssistantNeedModel": "Set up a voice model in Rofin settings before using the quick assistant.",
   "assistantClearModel": "Remove speech model",
   "assistantModelImported": "Offline speech model loaded",
   "assistantModelImportFailed": "Could not find valid ONNX + tokens.txt files",

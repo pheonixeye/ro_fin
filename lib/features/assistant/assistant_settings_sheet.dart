@@ -10,6 +10,7 @@ import '../../core/ai/assistant_settings.dart';
 import '../../core/ai/local_model_manager.dart';
 import '../../core/ai/model_catalog.dart';
 import '../../core/services/external_link_service.dart';
+import '../../core/services/floating_assistant_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/widgets/common.dart';
@@ -35,6 +36,7 @@ class _AssistantSettingsSheet extends ConsumerStatefulWidget {
 class _AssistantSettingsSheetState
     extends ConsumerState<_AssistantSettingsSheet> {
   bool _busy = false;
+  bool _floatingBusy = false;
 
   Future<void> _pickAndImportSttFiles() async {
     if (_busy) return;
@@ -164,12 +166,67 @@ class _AssistantSettingsSheetState
     }
   }
 
+  Future<void> _toggleFloatingAssistant(bool value) async {
+    if (_floatingBusy) {
+      return;
+    }
+    final l10n = context.l10n;
+    final platform = ref.read(floatingAssistantPlatformProvider);
+    final notifier = ref.read(assistantConfigProvider.notifier);
+    setState(() => _floatingBusy = true);
+    try {
+      if (value) {
+        if (!ref.read(assistantConfigProvider).hasConfiguredSttFiles) {
+          if (mounted) {
+            showAppSnack(context, l10n.floatingAssistantNeedModel);
+          }
+          return;
+        }
+        var granted = await platform.isOverlayPermissionGranted();
+        if (!granted) {
+          granted = await platform.requestOverlayPermission();
+        }
+        if (!mounted) {
+          return;
+        }
+        if (!granted) {
+          showAppSnack(context, l10n.floatingAssistantPermissionDenied);
+          return;
+        }
+        final started = await platform.startBubble();
+        if (!mounted) {
+          return;
+        }
+        if (!started) {
+          showAppSnack(context, l10n.floatingAssistantEnableFailed);
+          return;
+        }
+        await notifier.setFloatingAssistantEnabled(true);
+      } else {
+        await platform.stopBubble();
+        if (!mounted) {
+          return;
+        }
+        await notifier.setFloatingAssistantEnabled(false);
+      }
+    } catch (_) {
+      if (mounted) {
+        showAppSnack(context, l10n.floatingAssistantEnableFailed);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _floatingBusy = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final config = ref.watch(assistantConfigProvider);
     final notifier = ref.read(assistantConfigProvider.notifier);
+    final floatingPlatform = ref.watch(floatingAssistantPlatformProvider);
 
     return SheetScaffold(
       title: l10n.assistantSettingsTitle,
@@ -379,6 +436,66 @@ class _AssistantSettingsSheetState
               label: Text(
                 l10n.assistantClearModel,
                 style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ),
+          ],
+          if (floatingPlatform.isSupported) ...<Widget>[
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: theme.colorScheme.outlineVariant),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Icon(
+                      Icons.picture_in_picture_alt_outlined,
+                      size: 20,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        const SizedBox(height: 6),
+                        Text(
+                          l10n.floatingAssistantSection,
+                          style: theme.textTheme.labelLarge,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          l10n.floatingAssistantToggleHint,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  if (_floatingBusy)
+                    const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  else
+                    Switch(
+                      key: const ValueKey('floating-assistant-switch'),
+                      value: config.floatingAssistantEnabled,
+                      onChanged: _busy ? null : _toggleFloatingAssistant,
+                    ),
+                ],
               ),
             ),
           ],

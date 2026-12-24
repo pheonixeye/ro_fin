@@ -16,8 +16,9 @@ import '../../core/models/enums.dart';
 import '../../core/models/txn.dart';
 import '../../core/providers/app_providers.dart';
 
-final assistantConfigRepositoryProvider =
-    Provider<AssistantConfigRepository>((ref) {
+final assistantConfigRepositoryProvider = Provider<AssistantConfigRepository>((
+  ref,
+) {
   return AssistantConfigRepository(ref.watch(databaseProvider).settingsBox);
 });
 
@@ -55,6 +56,9 @@ class AssistantConfigController extends Notifier<AssistantConfig> {
 
   Future<void> setSttLanguage(String language) =>
       _save(state.copyWith(sttLanguage: language));
+
+  Future<void> setFloatingAssistantEnabled(bool enabled) =>
+      _save(state.copyWith(floatingAssistantEnabled: enabled));
 
   Future<bool> importSttDirectory(String dirPath) async {
     final updated = await LocalModelManager.importSttDirectory(
@@ -129,8 +133,8 @@ class AssistantConfigController extends Notifier<AssistantConfig> {
 
 final assistantConfigProvider =
     NotifierProvider<AssistantConfigController, AssistantConfig>(
-  AssistantConfigController.new,
-);
+      AssistantConfigController.new,
+    );
 
 final voiceSttBackendProvider = Provider<VoiceSttBackend>((ref) {
   final backend = SherpaOnnxVoiceBackend();
@@ -162,17 +166,9 @@ final localAiEngineProvider = Provider<LocalAiEngine>((ref) {
   );
 });
 
-enum AssistantVoicePhase {
-  idle,
-  listening,
-  transcribing,
-}
+enum AssistantVoicePhase { idle, listening, transcribing }
 
-enum AssistantMutationStatus {
-  pending,
-  committed,
-  cancelled,
-}
+enum AssistantMutationStatus { pending, committed, cancelled }
 
 class AssistantMessage {
   const AssistantMessage({
@@ -221,10 +217,7 @@ class AssistantMessage {
 }
 
 class AssistantErrorEvent {
-  const AssistantErrorEvent({
-    required this.code,
-    this.details,
-  });
+  const AssistantErrorEvent({required this.code, this.details});
 
   final VoiceSttErrorCode code;
   final String? details;
@@ -285,7 +278,10 @@ class AssistantController extends Notifier<AssistantState> {
   }
 
   void clearConversation() {
-    state = state.copyWith(messages: const <AssistantMessage>[], clearError: true);
+    state = state.copyWith(
+      messages: const <AssistantMessage>[],
+      clearError: true,
+    );
   }
 
   Future<void> submitCommand(String rawText) async {
@@ -309,27 +305,32 @@ class AssistantController extends Notifier<AssistantState> {
 
     try {
       final settings = ref.read(settingsProvider);
-      final spaces = (ref.read(spacesProvider).value ??
-              ref.read(spacesRepositoryProvider).getAll())
-          .where((s) => !s.archived)
-          .toList()
-        ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-      final accounts = (ref.read(accountsProvider).value ??
-              ref.read(accountsRepositoryProvider).getAll())
-          .where((a) => !a.archived)
-          .toList()
-        ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-      final categories = (ref.read(categoriesProvider).value ??
-              ref.read(categoriesRepositoryProvider).getAll())
-          .where((c) => !c.archived)
-          .toList()
-        ..sort((a, b) {
-          final byKind = a.kind.index.compareTo(b.kind.index);
-          return byKind != 0 ? byKind : a.sortOrder.compareTo(b.sortOrder);
-        });
-      final transactions = ref.read(transactionsProvider).value ??
+      final spaces =
+          (ref.read(spacesProvider).value ??
+                  ref.read(spacesRepositoryProvider).getAll())
+              .where((s) => !s.archived)
+              .toList()
+            ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+      final accounts =
+          (ref.read(accountsProvider).value ??
+                  ref.read(accountsRepositoryProvider).getAll())
+              .where((a) => !a.archived)
+              .toList()
+            ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+      final categories =
+          (ref.read(categoriesProvider).value ??
+                  ref.read(categoriesRepositoryProvider).getAll())
+              .where((c) => !c.archived)
+              .toList()
+            ..sort((a, b) {
+              final byKind = a.kind.index.compareTo(b.kind.index);
+              return byKind != 0 ? byKind : a.sortOrder.compareTo(b.sortOrder);
+            });
+      final transactions =
+          ref.read(transactionsProvider).value ??
           ref.read(transactionsRepositoryProvider).getAll();
-      final budgets = ref.read(budgetsProvider).value ??
+      final budgets =
+          ref.read(budgetsProvider).value ??
           ref.read(budgetsRepositoryProvider).getAll();
       final now = DateTime.now();
 
@@ -364,8 +365,7 @@ class AssistantController extends Notifier<AssistantState> {
         text: result.localizedMessage(settings.locale),
         timestamp: DateTime.now(),
         result: result,
-        editableDraft:
-            payload is AiPendingAddPayload ? payload.draft : null,
+        editableDraft: payload is AiPendingAddPayload ? payload.draft : null,
       );
 
       state = state.copyWith(
@@ -423,7 +423,10 @@ class AssistantController extends Notifier<AssistantState> {
       state = state.copyWith(
         voicePhase: AssistantVoicePhase.idle,
         amplitude: 0.0,
-        lastError: AssistantErrorEvent(code: error.code, details: error.details),
+        lastError: AssistantErrorEvent(
+          code: error.code,
+          details: error.details,
+        ),
       );
     } catch (error) {
       _detachAmplitude();
@@ -472,7 +475,10 @@ class AssistantController extends Notifier<AssistantState> {
       state = state.copyWith(
         voicePhase: AssistantVoicePhase.idle,
         amplitude: 0.0,
-        lastError: AssistantErrorEvent(code: error.code, details: error.details),
+        lastError: AssistantErrorEvent(
+          code: error.code,
+          details: error.details,
+        ),
       );
     } catch (error) {
       _detachAmplitude();
@@ -503,10 +509,7 @@ class AssistantController extends Notifier<AssistantState> {
   }
 
   void updatePendingAddDraft(String messageId, AiTransactionDraft nextDraft) {
-    _replaceMessage(
-      messageId,
-      (msg) => msg.copyWith(editableDraft: nextDraft),
-    );
+    _replaceMessage(messageId, (msg) => msg.copyWith(editableDraft: nextDraft));
   }
 
   Future<bool> confirmPendingAdd(String messageId) async {
@@ -562,9 +565,8 @@ class AssistantController extends Notifier<AssistantState> {
   void cancelPendingMutation(String messageId) {
     _replaceMessage(
       messageId,
-      (current) => current.copyWith(
-        mutationStatus: AssistantMutationStatus.cancelled,
-      ),
+      (current) =>
+          current.copyWith(mutationStatus: AssistantMutationStatus.cancelled),
     );
   }
 
@@ -629,7 +631,6 @@ class AssistantController extends Notifier<AssistantState> {
   }
 }
 
-final assistantProvider =
-    NotifierProvider<AssistantController, AssistantState>(
+final assistantProvider = NotifierProvider<AssistantController, AssistantState>(
   AssistantController.new,
 );

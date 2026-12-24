@@ -1397,6 +1397,41 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get floatingAssistantSection => 'زر المساعد العائم';
+
+  @override
+  String get floatingAssistantToggleHint =>
+      'إظهار زر ميكروفون متحرك فوق التطبيقات الأخرى. اضغط عليه للتحدث دون فتح روفن.';
+
+  @override
+  String get floatingAssistantPermissionDenied =>
+      'يلزم إذن العرض فوق التطبيقات الأخرى لإظهار الزر العائم.';
+
+  @override
+  String get floatingAssistantEnableFailed => 'تعذر تشغيل الزر العائم.';
+
+  @override
+  String get floatingAssistantNeedModel =>
+      'أضف نموذج تعرف صوتي أولاً ثم فعّل الزر العائم.';
+
+  @override
+  String get quickAssistantTitle => 'المساعد السريع';
+
+  @override
+  String get quickAssistantLocked => 'افتح القفل لاستخدام المساعد السريع';
+
+  @override
+  String get quickAssistantListeningHint =>
+      'تحدث بأمرك ثم اضغط إيقاف وتحويل النص.';
+
+  @override
+  String get quickAssistantSpeakAgain => 'تحدث مرة أخرى';
+
+  @override
+  String get quickAssistantNeedModel =>
+      'أضف نموذج صوت من إعدادات روفن قبل استخدام المساعد السريع.';
+
+  @override
   String get assistantClearModel => 'إزالة نموذج الصوت';
 
   @override

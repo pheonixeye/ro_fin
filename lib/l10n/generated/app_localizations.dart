@@ -2612,6 +2612,66 @@ abstract class AppLocalizations {
   /// **'Files: {files}'**
   String assistantModelFiles(String files);
 
+  /// No description provided for @floatingAssistantSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Floating assistant button'**
+  String get floatingAssistantSection;
+
+  /// No description provided for @floatingAssistantToggleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a movable mic button over other apps. Tap it to speak a command without opening Rofin.'**
+  String get floatingAssistantToggleHint;
+
+  /// No description provided for @floatingAssistantPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Overlay permission is required to show the floating button.'**
+  String get floatingAssistantPermissionDenied;
+
+  /// No description provided for @floatingAssistantEnableFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start the floating button.'**
+  String get floatingAssistantEnableFailed;
+
+  /// No description provided for @floatingAssistantNeedModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up a speech model first, then enable the floating button.'**
+  String get floatingAssistantNeedModel;
+
+  /// No description provided for @quickAssistantTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick assistant'**
+  String get quickAssistantTitle;
+
+  /// No description provided for @quickAssistantLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock to use the quick assistant'**
+  String get quickAssistantLocked;
+
+  /// No description provided for @quickAssistantListeningHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak your command, then tap Stop & transcribe.'**
+  String get quickAssistantListeningHint;
+
+  /// No description provided for @quickAssistantSpeakAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak again'**
+  String get quickAssistantSpeakAgain;
+
+  /// No description provided for @quickAssistantNeedModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up a voice model in Rofin settings before using the quick assistant.'**
+  String get quickAssistantNeedModel;
+
   /// No description provided for @assistantClearModel.
   ///
   /// In en, this message translates to:

@@ -99,20 +99,17 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     final spaceName = activeSpaceId == 'all'
         ? l10n.allSpaces
         : spaces
-                .where((s) => s.id == activeSpaceId)
-                .firstOrNull
-                ?.localizedName(locale) ??
-            l10n.allSpaces;
+                  .where((s) => s.id == activeSpaceId)
+                  .firstOrNull
+                  ?.localizedName(locale) ??
+              l10n.allSpaces;
 
     return Scaffold(
       appBar: AppBar(
         title: Row(
           children: <Widget>[
             Flexible(
-              child: Text(
-                l10n.assistantTitle,
-                overflow: TextOverflow.ellipsis,
-              ),
+              child: Text(l10n.assistantTitle, overflow: TextOverflow.ellipsis),
             ),
             const SizedBox(width: 8),
             Container(
@@ -224,7 +221,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                     separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final msg = state.messages[index];
-                      return _MessageBubble(
+                      return AssistantMessageBubble(
                         message: msg,
                         onPickExample: (cmd) => _submitText(cmd),
                       );
@@ -367,10 +364,7 @@ class _EmptyAssistantView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 22),
-        Text(
-          l10n.assistantExamplesTitle,
-          style: theme.textTheme.titleSmall,
-        ),
+        Text(l10n.assistantExamplesTitle, style: theme.textTheme.titleSmall),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
@@ -389,14 +383,17 @@ class _EmptyAssistantView extends StatelessWidget {
   }
 }
 
-class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({
+class AssistantMessageBubble extends StatelessWidget {
+  const AssistantMessageBubble({
+    super.key,
     required this.message,
     required this.onPickExample,
+    this.inQuickPanel = false,
   });
 
   final AssistantMessage message;
   final ValueChanged<String> onPickExample;
+  final bool inQuickPanel;
 
   @override
   Widget build(BuildContext context) {
@@ -434,26 +431,26 @@ class _MessageBubble extends StatelessWidget {
               color: theme.colorScheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(18),
             ),
-            child: Text(
-              message.text,
-              style: theme.textTheme.bodyMedium,
-            ),
+            child: Text(message.text, style: theme.textTheme.bodyMedium),
           ),
         ),
         if (payload != null) ...<Widget>[
           const SizedBox(height: 8),
           switch (payload) {
-            AiPendingAddPayload() => AssistantAddPreviewCard(message: message),
+            AiPendingAddPayload() => AssistantAddPreviewCard(
+              message: message,
+              showEditForm: !inQuickPanel,
+            ),
             AiPendingRemovePayload() => AssistantRemovePreviewCard(
-                message: message,
-                payload: payload,
-              ),
+              message: message,
+              payload: payload,
+            ),
             AiAggregatePayload() => AssistantAggregateCard(payload: payload),
             AiReportPayload() => AssistantReportCard(report: payload.report),
             AiHelpPayload() => AssistantHelpCard(
-                payload: payload,
-                onPickExample: onPickExample,
-              ),
+              payload: payload,
+              onPickExample: onPickExample,
+            ),
           },
         ],
       ],
@@ -536,65 +533,62 @@ class _InputDock extends StatelessWidget {
                 ],
               )
             : state.isTranscribing
-                ? Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        l10n.assistantTranscribing,
-                        style: theme.textTheme.labelLarge,
-                      ),
-                    ],
-                  )
-                : Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: TextField(
-                          controller: controller,
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => onSend(),
-                          decoration: InputDecoration(
-                            hintText: l10n.assistantInputHint,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton.filledTonal(
-                        tooltip: l10n.assistantMicStart,
-                        onPressed: onToggleVoice,
-                        icon: Icon(
-                          voiceReady ? Icons.mic : Icons.mic_none_outlined,
-                          color: voiceReady
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      IconButton.filled(
-                        tooltip: l10n.assistantSend,
-                        onPressed:
-                            state.processingCommand ? null : onSend,
-                        icon: state.processingCommand
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.send_rounded),
-                      ),
-                    ],
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   ),
+                  const SizedBox(width: 12),
+                  Text(
+                    l10n.assistantTranscribing,
+                    style: theme.textTheme.labelLarge,
+                  ),
+                ],
+              )
+            : Row(
+                children: <Widget>[
+                  Expanded(
+                    child: TextField(
+                      controller: controller,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => onSend(),
+                      decoration: InputDecoration(
+                        hintText: l10n.assistantInputHint,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    tooltip: l10n.assistantMicStart,
+                    onPressed: onToggleVoice,
+                    icon: Icon(
+                      voiceReady ? Icons.mic : Icons.mic_none_outlined,
+                      color: voiceReady
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton.filled(
+                    tooltip: l10n.assistantSend,
+                    onPressed: state.processingCommand ? null : onSend,
+                    icon: state.processingCommand
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.send_rounded),
+                  ),
+                ],
+              ),
       ),
     );
   }

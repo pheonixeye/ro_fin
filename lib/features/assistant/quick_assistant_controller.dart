@@ -1,0 +1,50 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'assistant_controller.dart';
+
+class QuickAssistantSession {
+  const QuickAssistantSession({
+    this.id = 0,
+    this.active = false,
+    this.startMessageIndex = 0,
+  });
+
+  /// Increments for every activation so the quick panel can reset its
+  /// listening state and auto-start a new voice capture.
+  final int id;
+
+  final bool active;
+
+  /// Messages already present in the shared assistant before this quick
+  /// session started; the quick panel only shows messages from this index on.
+  final int startMessageIndex;
+}
+
+class QuickAssistantController extends Notifier<QuickAssistantSession> {
+  @override
+  QuickAssistantSession build() => const QuickAssistantSession();
+
+  void activate() {
+    final startIndex = ref.read(assistantProvider).messages.length;
+    state = QuickAssistantSession(
+      id: state.id + 1,
+      active: true,
+      startMessageIndex: startIndex,
+    );
+  }
+
+  void dismiss() {
+    if (!state.active) {
+      return;
+    }
+    state = QuickAssistantSession(
+      id: state.id,
+      startMessageIndex: state.startMessageIndex,
+    );
+  }
+}
+
+final quickAssistantProvider =
+    NotifierProvider<QuickAssistantController, QuickAssistantSession>(
+      QuickAssistantController.new,
+    );

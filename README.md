@@ -21,6 +21,11 @@ Development status and the AI completion plan are tracked in
   delete, query, and report on your finances, with a confirmation and undo step
   before anything changes. Built-in deterministic NLU by default, with optional
   on-device GGUF / ONNX models. Runs entirely on-device.
+- **Floating Android assistant** — optional draggable mic bubble over other
+  apps (like AssistiveTouch). Tap it to open a compact quick-assistant panel,
+  speak a command, and confirm writes without opening the full app. Toggled in
+  **Settings → Local AI & voice**; requires an installed voice model and the
+  system "Display over other apps" permission.
 - **Budgets** — monthly limits per space and category with live progress.
 - **Recurring rules** — automatic due posting on launch plus manual "post now".
 - **Reports** — six-month trend, category breakdown, and month-over-month
@@ -107,6 +112,32 @@ transcript rather than a live transcript. Audio and transcripts stay in memory
 and are never written to Hive or disk. Imported models are copied into
 `rofin_models/` in the app documents directory and never leave the device.
 Android requests `RECORD_AUDIO` only when voice input is used.
+
+### Floating assistant button (Android)
+
+Rofin can show a small draggable mic bubble above other apps, similar to
+AssistiveTouch:
+
+1. Configure a speech model first (see **Voice commands** above).
+2. Open **Settings → Local AI & voice** and turn on **Floating assistant
+   button**.
+3. Grant **Display over other apps** when Android opens the special-access
+   screen. The foreground notification keeps the bubble alive; permission can
+   be revoked at any time in Android settings.
+
+Tap the bubble to open a translucent quick-assistant panel over the current
+app. It starts listening immediately, shows the result or transaction preview,
+and still requires **Confirm & save** before writing. Close it (or press back)
+to return to the previous app. If Rofin's app lock is enabled, the quick panel
+asks for device unlock first. Turning the switch off stops the service and
+removes the bubble.
+
+The app adds `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, and
+`FOREGROUND_SERVICE_SPECIAL_USE` for this feature and still has **no
+`INTERNET` permission**. The panel is a transparent activity over the current
+app because Android requires a visible foreground surface for microphone
+capture; Rofin's assistant logic, database, and voice model all stay in the
+single existing Flutter engine.
 
 ## Build and run
 
@@ -222,10 +253,16 @@ lib/
 - Release builds are debug-signed. The arm64 sideload APK is ~70 MB; the fat
   APK is ~186 MB because it carries three ABIs. Native ONNX and llama/ggml
   libraries dominate the size.
-- The 2026-12-08 release check confirmed no `INTERNET` permission, only
-  `USE_BIOMETRIC` / `RECORD_AUDIO` / `USE_FINGERPRINT`, 16 KB ZIP alignment,
-  and 16 KB ELF `LOAD` alignment in the arm64 native libraries. Model
-  download links use an external-browser intent and add no network permission.
+- The 2026-12-24 release check confirmed no `INTERNET` permission, only
+  `USE_BIOMETRIC` / `RECORD_AUDIO` / `USE_FINGERPRINT` plus
+  `SYSTEM_ALERT_WINDOW` / `FOREGROUND_SERVICE` /
+  `FOREGROUND_SERVICE_SPECIAL_USE` for the optional floating assistant, 16 KB
+  ZIP alignment, and 16 KB ELF `LOAD` alignment in the arm64 native libraries.
+  Model download links use an external-browser intent and add no network
+  permission.
+- The floating bubble's overlay service, permission flow, and quick panel are
+  compile- and widget-tested but have not yet been exercised on a real Android
+  device. After a reboot the bubble returns the next time Rofin is opened.
 - Voice and LLM accuracy, memory, and latency have not yet been validated on a
   real low-memory Android device.
 - iOS and macOS runners are not included in this repository yet.

@@ -16,8 +16,10 @@ import 'package:rofin/core/models/app_settings.dart';
 import 'package:rofin/core/models/txn.dart';
 import 'package:rofin/core/providers/app_providers.dart';
 import 'package:rofin/core/services/external_link_service.dart';
+import 'package:rofin/core/services/floating_assistant_service.dart';
 import 'package:rofin/features/assistant/assistant_controller.dart';
 import 'package:rofin/features/assistant/assistant_screen.dart';
+import 'package:rofin/features/assistant/quick_assistant_host.dart';
 import 'package:rofin/l10n/generated/app_localizations.dart';
 
 class _FakeVoiceBackend implements VoiceSttBackend {
@@ -148,6 +150,86 @@ class _TestAssistantConfigController extends AssistantConfigController {
   AssistantConfig build() => _initial;
 }
 
+class _MemoryAssistantConfigRepository extends AssistantConfigRepository {
+  _MemoryAssistantConfigRepository(super.box, this.value);
+
+  AssistantConfig value;
+
+  @override
+  AssistantConfig load() => value;
+
+  @override
+  Future<void> save(AssistantConfig config) async {
+    value = config;
+  }
+}
+
+class _FakeFloatingAssistantPlatform implements FloatingAssistantPlatform {
+  _FakeFloatingAssistantPlatform({this.permissionGranted = false});
+
+  @override
+  bool get isSupported => true;
+  bool permissionGranted;
+
+  int startCalls = 0;
+  int stopCalls = 0;
+  int exitCalls = 0;
+  bool pendingQuickVoice = false;
+
+  Future<void> Function(FloatingAssistantEvent event)? _handler;
+
+  @override
+  Future<bool> isOverlayPermissionGranted() async => permissionGranted;
+
+  @override
+  Future<bool> requestOverlayPermission() async {
+    permissionGranted = true;
+    return true;
+  }
+
+  @override
+  Future<bool> startBubble() async {
+    if (!permissionGranted) {
+      return false;
+    }
+    startCalls++;
+    return true;
+  }
+
+  @override
+  Future<void> stopBubble() async {
+    stopCalls++;
+  }
+
+  @override
+  Future<bool> consumePendingQuickVoice() async {
+    final pending = pendingQuickVoice;
+    pendingQuickVoice = false;
+    return pending;
+  }
+
+  @override
+  Future<void> exitQuickVoice() async {
+    exitCalls++;
+  }
+
+  @override
+  void setEventHandler(
+    Future<void> Function(FloatingAssistantEvent event)? handler,
+  ) {
+    _handler = handler;
+  }
+
+  @override
+  void dispose() {
+    _handler = null;
+  }
+
+  Future<void> emit(FloatingAssistantEvent event) async {
+    await _handler?.call(event);
+  }
+}
+
 void main() {
   late Directory tempDir;
   late AppDatabase db;
@@ -160,7 +242,11 @@ void main() {
     txns = _MemoryTransactionsRepository(db.transactionsBox);
     await db.settingsBox.put(
       'app',
-      const AppSettings(locale: 'en', onboardingComplete: true).toMap(),
+      const AppSettings(
+        locale: 'en',
+        onboardingComplete: true,
+        lockEnabled: false,
+      ).toMap(),
     );
     await SeedService.ensureSeeded(
       spacesBox: db.spacesBox,
@@ -181,7 +267,10 @@ void main() {
   Widget buildApp({
     required VoiceSttBackend voiceBackend,
     AssistantConfig? configOverride,
+    AssistantConfigRepository? configRepository,
+    FloatingAssistantPlatform? floatingPlatform,
     ExternalLinkOpener? linkOpener,
+    bool withQuickHost = false,
   }) {
     return ProviderScope(
       overrides: [
@@ -190,7 +279,11 @@ void main() {
         voiceSttBackendProvider.overrideWithValue(voiceBackend),
         if (linkOpener != null)
           externalLinkOpenerProvider.overrideWithValue(linkOpener),
-        if (configOverride != null)
+        if (floatingPlatform != null)
+          floatingAssistantPlatformProvider.overrideWithValue(floatingPlatform),
+        if (configRepository != null)
+          assistantConfigRepositoryProvider.overrideWithValue(configRepository),
+        if (configOverride != null && configRepository == null)
           assistantConfigProvider.overrideWith(
             () => _TestAssistantConfigController(configOverride),
           ),
@@ -202,7 +295,9 @@ void main() {
           AppLocalizations.delegate,
           ...GlobalMaterialLocalizations.delegates,
         ],
-        home: const AssistantScreen(),
+        home: withQuickHost
+            ? const QuickAssistantHost(child: AssistantScreen())
+            : const AssistantScreen(),
       ),
     );
   }
@@ -408,4 +503,193 @@ void main() {
 
     expect(find.text('Could not open the download page.'), findsOneWidget);
   });
+
+  AssistantConfig whisperConfig({bool floatingAssistantEnabled = false}) {
+    final encoder = File('${tempDir.path}/encoder.onnx')
+      ..writeAsBytesSync(<int>[1]);
+    final decoder = File('${tempDir.path}/decoder.onnx')
+      ..writeAsBytesSync(<int>[1]);
+    final tokens = File('${tempDir.path}/tokens.txt')
+      ..writeAsStringSync('a 0\n');
+    return AssistantConfig(
+      sttModelType: OfflineSttModelType.whisper,
+      sttEncoderPath: encoder.path,
+      sttDecoderPath: decoder.path,
+      sttTokensPath: tokens.path,
+      floatingAssistantEnabled: floatingAssistantEnabled,
+    );
+  }
+
+  testWidgets(
+    'floating assistant setting requests permission and starts bubble',
+    (WidgetTester tester) async {
+      final voice = _FakeVoiceBackend('');
+      final platform = _FakeFloatingAssistantPlatform(permissionGranted: false);
+      final repo = _MemoryAssistantConfigRepository(
+        db.settingsBox,
+        whisperConfig(),
+      );
+      await tester.pumpWidget(
+        buildApp(
+          voiceBackend: voice,
+          configRepository: repo,
+          floatingPlatform: platform,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.tune_outlined));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Floating assistant button'), findsOneWidget);
+      final switchFinder = find.byKey(
+        const ValueKey('floating-assistant-switch'),
+      );
+      await tester.ensureVisible(switchFinder);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(switchFinder).value, isFalse);
+
+      await tester.tap(switchFinder);
+      await tester.pumpAndSettle();
+
+      expect(platform.startCalls, 1);
+      expect(repo.value.floatingAssistantEnabled, isTrue);
+      expect(tester.widget<Switch>(switchFinder).value, isTrue);
+
+      await tester.tap(switchFinder);
+      await tester.pumpAndSettle();
+
+      expect(platform.stopCalls, 1);
+      expect(repo.value.floatingAssistantEnabled, isFalse);
+      expect(tester.widget<Switch>(switchFinder).value, isFalse);
+    },
+  );
+
+  testWidgets('floating assistant requires a configured voice model', (
+    WidgetTester tester,
+  ) async {
+    final voice = _FakeVoiceBackend('');
+    final platform = _FakeFloatingAssistantPlatform(permissionGranted: true);
+    final repo = _MemoryAssistantConfigRepository(
+      db.settingsBox,
+      const AssistantConfig(),
+    );
+    await tester.pumpWidget(
+      buildApp(
+        voiceBackend: voice,
+        configRepository: repo,
+        floatingPlatform: platform,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.tune_outlined));
+    await tester.pumpAndSettle();
+    final switchFinder = find.byKey(
+      const ValueKey('floating-assistant-switch'),
+    );
+    await tester.ensureVisible(switchFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(switchFinder);
+    await tester.pumpAndSettle();
+
+    expect(platform.startCalls, 0);
+    expect(repo.value.floatingAssistantEnabled, isFalse);
+    expect(
+      find.text(
+        'Set up a speech model first, then enable the floating button.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'floating bubble opens quick assistant and confirms a transaction',
+    (WidgetTester tester) async {
+      final voice = _FakeVoiceBackend('Spent 95 on groceries from cash');
+      final platform = _FakeFloatingAssistantPlatform(permissionGranted: true);
+      await tester.pumpWidget(
+        buildApp(
+          voiceBackend: voice,
+          configOverride: whisperConfig(),
+          floatingPlatform: platform,
+          withQuickHost: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      platform.pendingQuickVoice = true;
+      await platform.emit(FloatingAssistantEvent.quickVoiceRequested);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(
+        find.byKey(const ValueKey('quick-assistant-panel')),
+        findsOneWidget,
+      );
+      expect(find.text('Quick assistant'), findsOneWidget);
+      expect(voice.started, isTrue);
+      expect(
+        find.byKey(const ValueKey('quick-assistant-stop')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('quick-assistant-stop')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(voice.stopped, isTrue);
+      expect(txns.length, 0);
+      final confirm = find.text('Confirm & save');
+      expect(confirm, findsOneWidget);
+      await tester.ensureVisible(confirm);
+      await tester.tap(confirm);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(txns.length, 1);
+
+      await tester.tap(find.byKey(const ValueKey('quick-assistant-close')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(platform.exitCalls, 1);
+      expect(find.byKey(const ValueKey('quick-assistant-panel')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'pending quick request shows setup hint and supports back event',
+    (WidgetTester tester) async {
+      final voice = _FakeVoiceBackend('Spent 10 on coffee');
+      final platform = _FakeFloatingAssistantPlatform(permissionGranted: true)
+        ..pendingQuickVoice = true;
+      await tester.pumpWidget(
+        buildApp(
+          voiceBackend: voice,
+          configOverride: const AssistantConfig(),
+          floatingPlatform: platform,
+          withQuickHost: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('quick-assistant-panel')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Set up a voice model in Rofin settings before using the quick assistant.',
+        ),
+        findsOneWidget,
+      );
+      expect(voice.started, isFalse);
+
+      await platform.emit(FloatingAssistantEvent.quickVoiceBackPressed);
+      await tester.pumpAndSettle();
+
+      expect(platform.exitCalls, 1);
+      expect(find.byKey(const ValueKey('quick-assistant-panel')), findsNothing);
+    },
+  );
 }

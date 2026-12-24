@@ -1405,6 +1405,42 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get floatingAssistantSection => 'Floating assistant button';
+
+  @override
+  String get floatingAssistantToggleHint =>
+      'Show a movable mic button over other apps. Tap it to speak a command without opening Rofin.';
+
+  @override
+  String get floatingAssistantPermissionDenied =>
+      'Overlay permission is required to show the floating button.';
+
+  @override
+  String get floatingAssistantEnableFailed =>
+      'Could not start the floating button.';
+
+  @override
+  String get floatingAssistantNeedModel =>
+      'Set up a speech model first, then enable the floating button.';
+
+  @override
+  String get quickAssistantTitle => 'Quick assistant';
+
+  @override
+  String get quickAssistantLocked => 'Unlock to use the quick assistant';
+
+  @override
+  String get quickAssistantListeningHint =>
+      'Speak your command, then tap Stop & transcribe.';
+
+  @override
+  String get quickAssistantSpeakAgain => 'Speak again';
+
+  @override
+  String get quickAssistantNeedModel =>
+      'Set up a voice model in Rofin settings before using the quick assistant.';
+
+  @override
   String get assistantClearModel => 'Remove speech model';
 
   @override

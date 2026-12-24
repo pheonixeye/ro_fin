@@ -15,7 +15,8 @@ the device.
 
 Non-goals:
 
-- Cloud ASR, cloud LLM, API keys, telemetry, or model downloads.
+- Cloud ASR, cloud LLM, API keys, telemetry, or in-app model downloads (the
+  app only opens model pages in the external browser).
 - A separate app password or account system.
 - Silent writes. Every mutation requires an explicit confirmation.
 - Live streaming transcription in v1. Whisper is non-streaming; show a
@@ -32,7 +33,8 @@ Non-goals:
 | Offline STT | `sherpa_onnx` worker isolate; Whisper / SenseVoice / Paraformer | `offline_voice_service.dart` |
 | Model import | Copy to app documents; curated download-page links open in the system browser; no `INTERNET` permission | `local_model_manager.dart`, `model_catalog.dart`, `external_link_service.dart` |
 | Optional LLM | `fllama_cpp` 1.4.0, JSON schema, metrics, compile-time flag | `lib/core/ai/llm/` |
-| Tests | NLU, executor, schema, assistant widget flow, smoke test | `test/`, `integration_test/` |
+| Floating assistant | Android overlay bubble + translucent quick panel; toggle in settings; lock respected; writes still confirmed | `FloatingAssistantService.kt`, `quick_assistant_host.dart`, `quick_assistant_overlay.dart` |
+| Tests | NLU, executor, schema, assistant widget flow, smoke test, floating quick flow | `test/`, `integration_test/` |
 
 Important: the default engine is deterministic NLU. The local LLM is an
 optional escalation path, not the product's only parser.
@@ -40,7 +42,9 @@ optional escalation path, not the product's only parser.
 ## 3. Decisions already locked
 
 - **Offline only.** No `INTERNET` permission; only `RECORD_AUDIO` is added for
-  voice.
+  voice, plus `SYSTEM_ALERT_WINDOW` / `FOREGROUND_SERVICE` /
+  `FOREGROUND_SERVICE_SPECIAL_USE` for the optional Android floating assistant
+  bubble.
 - **Deterministic first.** The built-in NLU handles known commands; the LLM is
   consulted only for unknown commands or low-confidence adds.
 - **Validated LLM output.** JSON-schema-constrained output is re-parsed by

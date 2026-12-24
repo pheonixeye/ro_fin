@@ -116,6 +116,24 @@ current flat layout is intentional until the AI phases settle.
 - No audio or transcript is written to Hive or disk.
 - Android declares `RECORD_AUDIO`; no `INTERNET` permission.
 
+### Floating assistant button (Android)
+
+- A foreground service (`FloatingAssistantService`) draws a draggable mic
+  bubble with `TYPE_APPLICATION_OVERLAY` when the user enables **Floating
+  assistant button** in assistant settings and grants `SYSTEM_ALERT_WINDOW`.
+- Tapping the bubble brings up a compact quick-assistant panel in the existing
+  single Flutter engine over a transparent activity window. It captures voice,
+  runs the normal assistant pipeline, and requires the same preview and
+  **Confirm & save** for writes; closing returns to the previous app.
+- The toggle is persisted in `AssistantConfig.floatingAssistantEnabled`; if the
+  overlay permission is revoked, the next app sync turns it off. The bubble
+  requires a configured voice model.
+- If app lock is enabled, the quick panel asks for device unlock before
+  accepting commands.
+- Declares `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, and
+  `FOREGROUND_SERVICE_SPECIAL_USE`; still no `INTERNET` permission.
+- Not yet validated on a physical Android device.
+
 ### Optional local LLM
 
 - `HybridLocalAiEngine` always runs deterministic NLU first. It escalates only
@@ -154,12 +172,12 @@ while verifying that feature, not new scope.
 | Check | State |
 | --- | --- |
 | `fvm flutter analyze` | Clean, verified 2026-12-24 |
-| Test suite | 74 passed, 1 skipped (LLM runtime smoke test without a model), verified 2026-12-24 |
+| Test suite | 80 passed, 1 skipped (LLM runtime smoke test without a model), verified 2026-12-24 |
 | LLM schema tests | Pass without a model |
 | LLM runtime smoke test | Skipped unless `ROFIN_LLM_MODEL_PATH` is supplied |
 | Release APK (fat) | `app-release.apk`, 185.8 MB, 3 ABIs, built 2026-12-08 |
-| Release APK (arm64) | `app-arm64-v8a-release.apk`, 70.2 MB, built 2026-12-24 — the sideload artifact |
-| APK permissions | `USE_BIOMETRIC`, `RECORD_AUDIO`, `USE_FINGERPRINT`; **no `INTERNET`**; model links use an external-browser intent |
+| Release APK (arm64) | `app-arm64-v8a-release.apk`, 70.4 MB, built 2026-12-24 — the sideload artifact |
+| APK permissions | `USE_BIOMETRIC`, `RECORD_AUDIO`, `USE_FINGERPRINT`, `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`; **no `INTERNET`**; model links use an external-browser intent |
 | 16 KB alignment | `zipalign -c -P 16` passes; arm64 ELF `LOAD` segments are `0x4000` |
 | APK signing | Debug key (`versionName 0.1.0`, `targetSdk 36`) — fine for personal sideload |
 | Linux release bundle | `build/linux/x64/release/bundle`, 29 MB, from 2026-11-26; stale |
@@ -207,7 +225,7 @@ while verifying that feature, not new scope.
 ### Platform
 
 - No real low-memory Android device is available for biometric, microphone,
-  model-load, memory, or latency validation.
+  model-load, memory, overlay-bubble, or latency validation.
 - Linux cannot exercise `local_auth`; debug builds bypass the lock.
 
 ## 7. Recommended next step

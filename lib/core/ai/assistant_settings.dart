@@ -32,6 +32,7 @@ class AssistantConfig {
     this.sttTokensPath = '',
     this.sttLanguage = '',
     this.localLlmModelPath = '',
+    this.floatingAssistantEnabled = false,
   });
 
   final AiEngineMode engineMode;
@@ -42,20 +43,20 @@ class AssistantConfig {
   final String sttTokensPath;
   final String sttLanguage;
   final String localLlmModelPath;
+  final bool floatingAssistantEnabled;
 
   bool get hasConfiguredSttFiles {
     if (sttTokensPath.isEmpty || !File(sttTokensPath).existsSync()) {
       return false;
     }
     return switch (sttModelType) {
-      OfflineSttModelType.whisper => sttEncoderPath.isNotEmpty &&
-          sttDecoderPath.isNotEmpty &&
-          File(sttEncoderPath).existsSync() &&
-          File(sttDecoderPath).existsSync(),
-      OfflineSttModelType.senseVoice ||
-      OfflineSttModelType.paraformer =>
-        sttSingleModelPath.isNotEmpty &&
-            File(sttSingleModelPath).existsSync(),
+      OfflineSttModelType.whisper =>
+        sttEncoderPath.isNotEmpty &&
+            sttDecoderPath.isNotEmpty &&
+            File(sttEncoderPath).existsSync() &&
+            File(sttDecoderPath).existsSync(),
+      OfflineSttModelType.senseVoice || OfflineSttModelType.paraformer =>
+        sttSingleModelPath.isNotEmpty && File(sttSingleModelPath).existsSync(),
     };
   }
 
@@ -63,24 +64,25 @@ class AssistantConfig {
       localLlmModelPath.isNotEmpty && File(localLlmModelPath).existsSync();
 
   String get sttSignature => [
-        sttModelType.code,
-        sttEncoderPath,
-        sttDecoderPath,
-        sttSingleModelPath,
-        sttTokensPath,
-        sttLanguage,
-      ].join('|');
+    sttModelType.code,
+    sttEncoderPath,
+    sttDecoderPath,
+    sttSingleModelPath,
+    sttTokensPath,
+    sttLanguage,
+  ].join('|');
 
   Map<String, dynamic> toMap() => <String, dynamic>{
-        'engineMode': engineMode.code,
-        'sttModelType': sttModelType.code,
-        'sttEncoderPath': sttEncoderPath,
-        'sttDecoderPath': sttDecoderPath,
-        'sttSingleModelPath': sttSingleModelPath,
-        'sttTokensPath': sttTokensPath,
-        'sttLanguage': sttLanguage,
-        'localLlmModelPath': localLlmModelPath,
-      };
+    'engineMode': engineMode.code,
+    'sttModelType': sttModelType.code,
+    'sttEncoderPath': sttEncoderPath,
+    'sttDecoderPath': sttDecoderPath,
+    'sttSingleModelPath': sttSingleModelPath,
+    'sttTokensPath': sttTokensPath,
+    'sttLanguage': sttLanguage,
+    'localLlmModelPath': localLlmModelPath,
+    'floatingAssistantEnabled': floatingAssistantEnabled,
+  };
 
   factory AssistantConfig.fromMap(Map<String, dynamic> map) {
     return AssistantConfig(
@@ -94,6 +96,11 @@ class AssistantConfig {
       sttTokensPath: readString(map, 'sttTokensPath'),
       sttLanguage: readString(map, 'sttLanguage'),
       localLlmModelPath: readString(map, 'localLlmModelPath'),
+      floatingAssistantEnabled: readBool(
+        map,
+        'floatingAssistantEnabled',
+        false,
+      ),
     );
   }
 
@@ -106,6 +113,7 @@ class AssistantConfig {
     String? sttTokensPath,
     String? sttLanguage,
     String? localLlmModelPath,
+    bool? floatingAssistantEnabled,
   }) {
     return AssistantConfig(
       engineMode: engineMode ?? this.engineMode,
@@ -116,6 +124,8 @@ class AssistantConfig {
       sttTokensPath: sttTokensPath ?? this.sttTokensPath,
       sttLanguage: sttLanguage ?? this.sttLanguage,
       localLlmModelPath: localLlmModelPath ?? this.localLlmModelPath,
+      floatingAssistantEnabled:
+          floatingAssistantEnabled ?? this.floatingAssistantEnabled,
     );
   }
 }

@@ -5,6 +5,7 @@ import 'core/models/enums.dart';
 import 'core/providers/app_providers.dart';
 import 'core/security/secure_screen_service.dart';
 import 'core/theme/app_theme.dart';
+import 'features/assistant/quick_assistant_host.dart';
 import 'features/lock/lock_screen.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'router/app_router.dart';
@@ -17,12 +18,12 @@ class RofinApp extends ConsumerWidget {
     final settings = ref.watch(settingsProvider);
     final router = ref.watch(routerProvider);
 
-    ref.listen<bool>(
-      settingsProvider.select((value) => value.hideInRecents),
-      (previous, next) {
-        SecureScreenService.apply(enabled: next);
-      },
-    );
+    ref.listen<bool>(settingsProvider.select((value) => value.hideInRecents), (
+      previous,
+      next,
+    ) {
+      SecureScreenService.apply(enabled: next);
+    });
 
     final themeMode = switch (settings.theme) {
       ThemePreference.system => ThemeMode.system,
@@ -45,7 +46,9 @@ class RofinApp extends ConsumerWidget {
       themeAnimationDuration: const Duration(milliseconds: 250),
       routerConfig: router,
       builder: (context, child) {
-        return LockGate(child: child ?? const SizedBox.shrink());
+        return QuickAssistantHost(
+          child: LockGate(child: child ?? const SizedBox.shrink()),
+        );
       },
     );
   }
@@ -128,16 +131,14 @@ class _LockGateState extends ConsumerState<LockGate>
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final lock = ref.watch(appLockProvider);
-    final shouldShowLock = settings.onboardingComplete &&
+    final shouldShowLock =
+        settings.onboardingComplete &&
         settings.lockEnabled &&
         lock.status != LockStatus.unlocked;
 
     return Stack(
       fit: StackFit.expand,
-      children: <Widget>[
-        widget.child,
-        if (shouldShowLock) const LockScreen(),
-      ],
+      children: <Widget>[widget.child, if (shouldShowLock) const LockScreen()],
     );
   }
 }

@@ -29,9 +29,11 @@ class AssistantAddPreviewCard extends ConsumerStatefulWidget {
   const AssistantAddPreviewCard({
     super.key,
     required this.message,
+    this.showEditForm = true,
   });
 
   final AssistantMessage message;
+  final bool showEditForm;
 
   @override
   ConsumerState<AssistantAddPreviewCard> createState() =>
@@ -129,9 +131,8 @@ class _AssistantAddPreviewCardState
               TransactionTile(
                 txn: widget.message.savedTxn!,
                 showSpace: true,
-                onTap: () => context.push(
-                  '/transaction/${widget.message.savedTxn!.id}',
-                ),
+                onTap: () =>
+                    context.push('/transaction/${widget.message.savedTxn!.id}'),
               ),
             ],
           ),
@@ -153,7 +154,8 @@ class _AssistantAddPreviewCardState
               c.appliesTo(spaceKind),
         )
         .toList(growable: false);
-    final validCategoryId = filteredCategories.any((c) => c.id == draft.categoryId)
+    final validCategoryId =
+        filteredCategories.any((c) => c.id == draft.categoryId)
         ? draft.categoryId
         : null;
 
@@ -195,8 +197,9 @@ class _AssistantAddPreviewCardState
             const SizedBox(height: 12),
             TextField(
               controller: _amountController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: <TextInputFormatter>[
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9.,٠-٩۰-۹]')),
               ],
@@ -242,7 +245,9 @@ class _AssistantAddPreviewCardState
               children: <Widget>[
                 Expanded(
                   child: DropdownButtonFormField<String>(
-                    key: ValueKey<String>('acc_${widget.message.id}_${draft.accountId}'),
+                    key: ValueKey<String>(
+                      'acc_${widget.message.id}_${draft.accountId}',
+                    ),
                     initialValue: accounts.any((a) => a.id == draft.accountId)
                         ? draft.accountId
                         : null,
@@ -281,8 +286,8 @@ class _AssistantAddPreviewCardState
                       ),
                       initialValue:
                           accounts.any((a) => a.id == draft.toAccountId)
-                              ? draft.toAccountId
-                              : null,
+                          ? draft.toAccountId
+                          : null,
                       isExpanded: true,
                       decoration: InputDecoration(labelText: l10n.toAccount),
                       items: <DropdownMenuItem<String>>[
@@ -380,7 +385,9 @@ class _AssistantAddPreviewCardState
                   showAppSnack(context, l10n.assistantInvalidDraftAmount);
                   return;
                 }
-                final ok = await controller.confirmPendingAdd(widget.message.id);
+                final ok = await controller.confirmPendingAdd(
+                  widget.message.id,
+                );
                 if (ok && context.mounted) {
                   showAppSnack(context, l10n.transactionSaved);
                 }
@@ -389,24 +396,34 @@ class _AssistantAddPreviewCardState
               label: Text(l10n.assistantConfirmSave),
             ),
             const SizedBox(height: 8),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () =>
-                        context.push('/transaction/new', extra: draft),
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: Text(l10n.assistantEditForm),
+            if (widget.showEditForm)
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () =>
+                          context.push('/transaction/new', extra: draft),
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: Text(l10n.assistantEditForm),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                TextButton(
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: () =>
+                        controller.cancelPendingMutation(widget.message.id),
+                    child: Text(l10n.cancel),
+                  ),
+                ],
+              )
+            else
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
                   onPressed: () =>
                       controller.cancelPendingMutation(widget.message.id),
                   child: Text(l10n.cancel),
                 ),
-              ],
-            ),
+              ),
           ],
         ),
       ),
@@ -461,10 +478,7 @@ class _AssistantRemovePreviewCardState
           padding: const EdgeInsets.all(14),
           child: Row(
             children: <Widget>[
-              Icon(
-                Icons.delete_sweep_outlined,
-                color: theme.colorScheme.error,
-              ),
+              Icon(Icons.delete_sweep_outlined, color: theme.colorScheme.error),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -538,10 +552,11 @@ class _AssistantRemovePreviewCardState
                     onPressed: _selectedIds.isEmpty
                         ? null
                         : () async {
-                            final deleted = await controller.confirmPendingRemove(
-                              widget.message.id,
-                              _selectedIds.toList(growable: false),
-                            );
+                            final deleted = await controller
+                                .confirmPendingRemove(
+                                  widget.message.id,
+                                  _selectedIds.toList(growable: false),
+                                );
                             if (deleted > 0 && context.mounted) {
                               showAppSnack(context, l10n.transactionDeleted);
                             }
@@ -566,10 +581,7 @@ class _AssistantRemovePreviewCardState
 }
 
 class AssistantAggregateCard extends StatelessWidget {
-  const AssistantAggregateCard({
-    super.key,
-    required this.payload,
-  });
+  const AssistantAggregateCard({super.key, required this.payload});
 
   final AiAggregatePayload payload;
 
@@ -711,10 +723,7 @@ class AssistantAggregateCard extends StatelessWidget {
 }
 
 class AssistantReportCard extends ConsumerStatefulWidget {
-  const AssistantReportCard({
-    super.key,
-    required this.report,
-  });
+  const AssistantReportCard({super.key, required this.report});
 
   final AiFinancialReport report;
 
@@ -740,7 +749,8 @@ class _AssistantReportCardState extends ConsumerState<AssistantReportCard> {
         await SharePlus.instance.share(
           ShareParams(
             text: text,
-            subject: '${l10n.reports} · ${widget.report.localizedPeriod(locale)}',
+            subject:
+                '${l10n.reports} · ${widget.report.localizedPeriod(locale)}',
           ),
         );
       } catch (_) {
@@ -1004,9 +1014,7 @@ class _StatusNotice extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             label,
-            style: Theme.of(context)
-                .textTheme
-                .labelMedium
+            style: Theme.of(context).textTheme.labelMedium
                 ?.copyWith(color: color),
           ),
         ],
@@ -1187,7 +1195,9 @@ class _BreakdownBarRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = item.colorValue != null ? Color(item.colorValue!) : fallbackColor;
+    final color = item.colorValue != null
+        ? Color(item.colorValue!)
+        : fallbackColor;
     final ratio = maxAmount <= 0 ? 0.0 : item.amountMinor.abs() / maxAmount;
     return Row(
       children: <Widget>[
