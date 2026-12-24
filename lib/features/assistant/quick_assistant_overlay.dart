@@ -10,6 +10,7 @@ import '../../core/utils/l10n.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'assistant_controller.dart';
 import 'assistant_screen.dart';
+import 'quick_assistant_controller.dart';
 
 /// Compact assistant panel shown over the current app when the user taps the
 /// floating Android bubble.
@@ -111,159 +112,165 @@ class _QuickAssistantOverlayState extends ConsumerState<QuickAssistantOverlay> {
         settings.lockEnabled && lock.status != LockStatus.unlocked;
     final hasModel = config.hasConfiguredSttFiles;
 
-    return Material(
-      color: Colors.transparent,
-      child: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          GestureDetector(
-            key: const ValueKey('quick-assistant-scrim'),
-            behavior: HitTestBehavior.opaque,
-            onTap: () => widget.onDismiss(),
-            child: ColoredBox(color: Colors.black.withValues(alpha: 0.48)),
-          ),
-          SafeArea(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: 440,
-                    maxHeight: MediaQuery.sizeOf(context).height * 0.82,
-                  ),
-                  child: Material(
-                    key: const ValueKey('quick-assistant-panel'),
-                    color: theme.colorScheme.surface,
-                    elevation: 16,
-                    borderRadius: BorderRadius.circular(28),
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Padding(
-                          padding: const EdgeInsetsDirectional.fromSTEB(
-                            16,
-                            12,
-                            8,
-                            12,
-                          ),
-                          child: Row(
-                            children: <Widget>[
-                              Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.primaryContainer,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  Icons.mic_none_rounded,
-                                  size: 20,
-                                  color: theme.colorScheme.onPrimaryContainer,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: <Widget>[
-                                    Text(
-                                      l10n.quickAssistantTitle,
-                                      style: theme.textTheme.titleMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                    ),
-                                    Text(
-                                      l10n.assistantOfflineBadge,
-                                      style: theme.textTheme.labelSmall
-                                          ?.copyWith(
-                                            color: theme
-                                                .colorScheme
-                                                .onSurfaceVariant,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                key: const ValueKey('quick-assistant-close'),
-                                tooltip: l10n.close,
-                                onPressed: () => widget.onDismiss(),
-                                icon: const Icon(Icons.close),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Divider(height: 1),
-                        Flexible(
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
+    return QuickAssistantScope(
+      child: Material(
+        color: Colors.transparent,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            GestureDetector(
+              key: const ValueKey('quick-assistant-scrim'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => widget.onDismiss(),
+              child: ColoredBox(color: Colors.black.withValues(alpha: 0.48)),
+            ),
+            SafeArea(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: 440,
+                      maxHeight: MediaQuery.sizeOf(context).height * 0.82,
+                    ),
+                    child: Material(
+                      key: const ValueKey('quick-assistant-panel'),
+                      color: theme.colorScheme.surface,
+                      elevation: 16,
+                      borderRadius: BorderRadius.circular(28),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Padding(
+                            padding: const EdgeInsetsDirectional.fromSTEB(
+                              16,
+                              12,
+                              8,
+                              12,
+                            ),
+                            child: Row(
                               children: <Widget>[
-                                _buildStatusCard(
-                                  context,
-                                  l10n,
-                                  theme,
-                                  state: state,
-                                  hasModel: hasModel,
-                                  lock: lock,
-                                  lockRequired: lockRequired,
-                                  hasMessages: quickMessages.isNotEmpty,
-                                ),
-                                if (state.lastError != null) ...<Widget>[
-                                  const SizedBox(height: 10),
-                                  _QuickNotice(
-                                    icon: Icons.error_outline,
-                                    text: _sttErrorText(l10n, state.lastError!),
-                                    color: theme.colorScheme.error,
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.primaryContainer,
+                                    shape: BoxShape.circle,
                                   ),
-                                ],
-                                if (quickMessages.isNotEmpty) ...<Widget>[
-                                  const SizedBox(height: 12),
-                                  for (final message
-                                      in quickMessages) ...<Widget>[
-                                    AssistantMessageBubble(
-                                      message: message,
-                                      inQuickPanel: true,
-                                      onPickExample: (command) => ref
-                                          .read(assistantProvider.notifier)
-                                          .submitCommand(command),
-                                    ),
-                                    const SizedBox(height: 10),
-                                  ],
-                                ],
+                                  child: Icon(
+                                    Icons.mic_none_rounded,
+                                    size: 20,
+                                    color: theme.colorScheme.onPrimaryContainer,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      Text(
+                                        l10n.quickAssistantTitle,
+                                        style: theme.textTheme.titleMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                      Text(
+                                        l10n.assistantOfflineBadge,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  key: const ValueKey('quick-assistant-close'),
+                                  tooltip: l10n.close,
+                                  onPressed: () => widget.onDismiss(),
+                                  icon: const Icon(Icons.close),
+                                ),
                               ],
                             ),
                           ),
-                        ),
-                        const Divider(height: 1),
-                        Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.fromSTEB(
-                              8,
-                              4,
-                              8,
-                              4,
-                            ),
-                            child: TextButton(
-                              key: const ValueKey('quick-assistant-done'),
-                              onPressed: () => widget.onDismiss(),
-                              child: Text(l10n.done),
+                          const Divider(height: 1),
+                          Flexible(
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: <Widget>[
+                                  _buildStatusCard(
+                                    context,
+                                    l10n,
+                                    theme,
+                                    state: state,
+                                    hasModel: hasModel,
+                                    lock: lock,
+                                    lockRequired: lockRequired,
+                                    hasMessages: quickMessages.isNotEmpty,
+                                  ),
+                                  if (state.lastError != null) ...<Widget>[
+                                    const SizedBox(height: 10),
+                                    _QuickNotice(
+                                      icon: Icons.error_outline,
+                                      text: _sttErrorText(
+                                        l10n,
+                                        state.lastError!,
+                                      ),
+                                      color: theme.colorScheme.error,
+                                    ),
+                                  ],
+                                  if (quickMessages.isNotEmpty) ...<Widget>[
+                                    const SizedBox(height: 12),
+                                    for (final message
+                                        in quickMessages) ...<Widget>[
+                                      AssistantMessageBubble(
+                                        message: message,
+                                        inQuickPanel: true,
+                                        onPickExample: (command) => ref
+                                            .read(assistantProvider.notifier)
+                                            .submitCommand(command),
+                                      ),
+                                      const SizedBox(height: 10),
+                                    ],
+                                  ],
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                          const Divider(height: 1),
+                          Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.fromSTEB(
+                                8,
+                                4,
+                                8,
+                                4,
+                              ),
+                              child: TextButton(
+                                key: const ValueKey('quick-assistant-done'),
+                                onPressed: () => widget.onDismiss(),
+                                child: Text(l10n.done),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -393,6 +400,10 @@ class _QuickAssistantOverlayState extends ConsumerState<QuickAssistantOverlay> {
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 46),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                  ),
                   onPressed: () =>
                       ref.read(assistantProvider.notifier).cancelVoiceCapture(),
                   child: Text(l10n.cancel),

@@ -24,6 +24,14 @@ import '../../core/widgets/common.dart';
 import '../../core/widgets/money_text.dart';
 import '../../core/widgets/transaction_tile.dart';
 import 'assistant_controller.dart';
+import 'quick_assistant_controller.dart';
+
+void _pushTransaction(BuildContext context, String id) {
+  if (QuickAssistantScope.isActive(context)) {
+    return;
+  }
+  context.push('/transaction/$id');
+}
 
 class AssistantAddPreviewCard extends ConsumerStatefulWidget {
   const AssistantAddPreviewCard({
@@ -132,7 +140,7 @@ class _AssistantAddPreviewCardState
                 txn: widget.message.savedTxn!,
                 showSpace: true,
                 onTap: () =>
-                    context.push('/transaction/${widget.message.savedTxn!.id}'),
+                    _pushTransaction(context, widget.message.savedTxn!.id),
               ),
             ],
           ),
@@ -535,7 +543,7 @@ class _AssistantRemovePreviewCardState
                     child: TransactionTile(
                       txn: txn,
                       showSpace: true,
-                      onTap: () => context.push('/transaction/${txn.id}'),
+                      onTap: () => _pushTransaction(context, txn.id),
                     ),
                   ),
                 ],
@@ -710,7 +718,7 @@ class AssistantAggregateCard extends StatelessWidget {
                     TransactionTile(
                       txn: txn,
                       showSpace: true,
-                      onTap: () => context.push('/transaction/${txn.id}'),
+                      onTap: () => _pushTransaction(context, txn.id),
                     ),
                 ],
               ),

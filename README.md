@@ -260,9 +260,11 @@ lib/
   ZIP alignment, and 16 KB ELF `LOAD` alignment in the arm64 native libraries.
   Model download links use an external-browser intent and add no network
   permission.
-- The floating bubble's overlay service, permission flow, and quick panel are
-  compile- and widget-tested but have not yet been exercised on a real Android
-  device. After a reboot the bubble returns the next time Rofin is opened.
+- The floating bubble, translucent quick panel, microphone capture, and offline
+  voice pipeline were validated in debug on a Redmi 9C (Android 10,
+  armeabi-v7a) with overlay permission granted. `AudioRecord` stops when the
+  app goes to the background, and the quick panel respects app lock. After a
+  reboot the bubble returns the next time Rofin is opened.
 - Voice and LLM accuracy, memory, and latency have not yet been validated on a
   real low-memory Android device.
 - iOS and macOS runners are not included in this repository yet.

@@ -1,6 +1,21 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'assistant_controller.dart';
+
+/// Marks the quick-assistant panel subtree where route pushes are disabled
+/// because the panel uses its own Navigator above the app's GoRouter.
+class QuickAssistantScope extends InheritedWidget {
+  const QuickAssistantScope({super.key, required super.child});
+
+  static bool isActive(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<QuickAssistantScope>() !=
+        null;
+  }
+
+  @override
+  bool updateShouldNotify(covariant QuickAssistantScope oldWidget) => false;
+}
 
 class QuickAssistantSession {
   const QuickAssistantSession({

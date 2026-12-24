@@ -132,7 +132,12 @@ current flat layout is intentional until the AI phases settle.
   accepting commands.
 - Declares `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, and
   `FOREGROUND_SERVICE_SPECIAL_USE`; still no `INTERNET` permission.
-- Not yet validated on a physical Android device.
+- Validated in debug on a Redmi 9C (Android 10, armeabi-v7a): the overlay
+  bubble, translucent quick panel, 16 kHz `AudioRecord` capture, Whisper base
+  int8 transcription, and assistant response pipeline work. Fixed a
+  `No Overlay widget found` crash by hosting the panel in its own Navigator
+  and a full-width `OutlinedButton` layout assertion in the listening card.
+  App-lock authentication is still required before quick commands.
 
 ### Optional local LLM
 
@@ -176,12 +181,12 @@ while verifying that feature, not new scope.
 | LLM schema tests | Pass without a model |
 | LLM runtime smoke test | Skipped unless `ROFIN_LLM_MODEL_PATH` is supplied |
 | Release APK (fat) | `app-release.apk`, 185.8 MB, 3 ABIs, built 2026-12-08 |
-| Release APK (arm64) | `app-arm64-v8a-release.apk`, 70.4 MB, built 2026-12-24 — the sideload artifact |
+| Release APK (arm64) | `app-arm64-v8a-release.apk`, 71.3 MB, built 2026-12-24 — the sideload artifact |
 | APK permissions | `USE_BIOMETRIC`, `RECORD_AUDIO`, `USE_FINGERPRINT`, `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`; **no `INTERNET`**; model links use an external-browser intent |
 | 16 KB alignment | `zipalign -c -P 16` passes; arm64 ELF `LOAD` segments are `0x4000` |
 | APK signing | Debug key (`versionName 0.1.0`, `targetSdk 36`) — fine for personal sideload |
 | Linux release bundle | `build/linux/x64/release/bundle`, 29 MB, from 2026-11-26; stale |
-| Android device test | Not available in this environment |
+| Android device test | Redmi 9C (M2006C3MG), Android 10 API 29, armeabi-v7a; debug floating assistant + Whisper base int8 verified 2026-12-24 |
 | iOS/macOS runners | Not present |
 
 ## 6. Known gaps and risks

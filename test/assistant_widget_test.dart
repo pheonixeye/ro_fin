@@ -17,6 +17,7 @@ import 'package:rofin/core/models/txn.dart';
 import 'package:rofin/core/providers/app_providers.dart';
 import 'package:rofin/core/services/external_link_service.dart';
 import 'package:rofin/core/services/floating_assistant_service.dart';
+import 'package:rofin/core/theme/app_theme.dart';
 import 'package:rofin/features/assistant/assistant_controller.dart';
 import 'package:rofin/features/assistant/assistant_screen.dart';
 import 'package:rofin/features/assistant/quick_assistant_host.dart';
@@ -295,9 +296,13 @@ void main() {
           AppLocalizations.delegate,
           ...GlobalMaterialLocalizations.delegates,
         ],
-        home: withQuickHost
-            ? const QuickAssistantHost(child: AssistantScreen())
-            : const AssistantScreen(),
+        theme: AppTheme.light('en'),
+        darkTheme: AppTheme.dark('en'),
+        builder: withQuickHost
+            ? (context, child) =>
+                  QuickAssistantHost(child: child ?? const SizedBox.shrink())
+            : null,
+        home: const AssistantScreen(),
       ),
     );
   }

@@ -151,10 +151,24 @@ class _QuickAssistantHostState extends ConsumerState<QuickAssistantHost>
       children: <Widget>[
         Offstage(offstage: session.active, child: widget.child),
         if (session.active)
-          QuickAssistantOverlay(
-            key: ValueKey<int>(session.id),
-            startMessageIndex: session.startMessageIndex,
-            onDismiss: _dismissQuickAssistant,
+          // Provide an Overlay/Navigator inside the builder-level host so
+          // tooltips, date pickers, and assistant cards work in quick mode.
+          // HeroControllerScope.none avoids sharing MaterialApp's hero controller.
+          HeroControllerScope.none(
+            child: Navigator(
+              key: ValueKey<int>(session.id),
+              onGenerateRoute: (_) => PageRouteBuilder<void>(
+                opaque: false,
+                barrierDismissible: false,
+                transitionDuration: Duration.zero,
+                reverseTransitionDuration: Duration.zero,
+                pageBuilder: (context, animation, secondaryAnimation) =>
+                    QuickAssistantOverlay(
+                      startMessageIndex: session.startMessageIndex,
+                      onDismiss: _dismissQuickAssistant,
+                    ),
+              ),
+            ),
           ),
       ],
     );

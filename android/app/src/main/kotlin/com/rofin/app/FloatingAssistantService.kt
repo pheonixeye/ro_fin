@@ -117,16 +117,16 @@ class FloatingAssistantService : Service() {
         val margin = dp(8)
 
         val view = ImageView(this).apply {
-            setImageResource(R.drawable.ic_stat_floating_assistant)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setImageResource(R.drawable.ic_floating_assistant)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = getString(R.string.floating_assistant_button_desc)
             elevation = dp(8).toFloat()
             isClickable = true
+            setPadding(dp(2), dp(2), dp(2), dp(2))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#0F766E"))
-                setStroke(dp(2), Color.parseColor("#33FFFFFF"))
+                setColor(Color.WHITE)
+                setStroke(dp(1), Color.parseColor("#33000000"))
             }
         }
 
