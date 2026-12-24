@@ -43,7 +43,7 @@ Development status and the AI completion plan are tracked in
 | App lock | `local_auth` using the device credential |
 | Backups | PBKDF2-HMAC-SHA256 (210k iterations) + AES-GCM, password never stored |
 | Android backup | Disabled (`allowBackup=false`) |
-| Assistant | Built-in deterministic NLU + query executor; optional on-device GGUF/ONNX models; no network access or model downloads |
+| Assistant | Built-in deterministic NLU + query executor; optional on-device GGUF/ONNX models; no `INTERNET` permission. Model links open in the browser and downloaded files are imported locally |
 
 Data lives in the app documents directory (`~/Documents/rofin_*.hive` on Linux
 desktop). Losing the device without a backup means losing the data; create
@@ -81,7 +81,10 @@ fvm flutter run -d <device> \
 ```
 
 Attach a `.gguf` file from **Settings → Local AI & voice** to use it. No model
-is bundled, and the app never downloads one.
+is bundled. In hybrid mode the settings sheet lists curated download pages:
+tapping **Download page** opens the page in the device browser, and the app
+itself has no `INTERNET` permission. After downloading, return to Rofin and
+attach the `.gguf` file.
 
 ### Voice commands
 
@@ -90,9 +93,14 @@ runtime in a background isolate (16 kHz PCM from `record`). No speech model is
 bundled with the repository, so attach one first:
 
 1. Open **Settings → Local AI & voice** (or the setup button in the assistant).
-2. Pick either Whisper files (`encoder`, `decoder`, and `tokens.txt`) or a
-   single-file ONNX model (SenseVoice / Paraformer) plus `tokens.txt`.
-3. Choose the voice language (auto, Arabic, or English).
+2. In **Download models**, tap **Download page** for a model (Whisper Base is
+   the recommended Arabic/English starting point) and download the listed
+   files in the browser. Rofin opens the page externally and never accesses
+   the network itself.
+3. Back in Rofin, tap **Pick downloaded speech model files** and select all
+   downloaded files together — Whisper `encoder`, `decoder`, and `tokens.txt`,
+   or a single-file ONNX model (SenseVoice / Paraformer) plus `tokens.txt`.
+4. Choose the voice language (auto, Arabic, or English).
 
 Whisper is non-streaming, so v1 shows a waveform/timer and then the final
 transcript rather than a live transcript. Audio and transcripts stay in memory
@@ -187,7 +195,7 @@ lib/
     database/              Hive CE setup, repositories, seed data
     models/                immutable models and enums
     providers/             Riverpod repositories, settings, derived data
-    services/              finance, recurring, backup, CSV, references, auth
+    services/              finance, recurring, backup, CSV, references, external links
     theme/                 palette, typography, Material 3 themes
     utils/                 money, dates, currency, localization helpers
     widgets/               shared UI building blocks
@@ -204,7 +212,10 @@ lib/
 - Built-in spaces and categories cannot be deleted, only renamed or archived.
 - Recurring rules post when the app opens; there is no background scheduler.
 - Voice commands need an externally provided speech model; none is bundled.
-  Without one, typing in the assistant works as usual.
+  The assistant settings sheet embeds download-page links for Whisper,
+  SenseVoice, LFM2.5, and Qwen3 models. Links open in the system browser;
+  downloaded files are imported through the system picker into app-private
+  storage. Without a model, typing in the assistant works as usual.
 - The local LLM runtime is compiled in but gated behind
   `ROFIN_ENABLE_LLM_RUNTIME`. Attach a `.gguf` model and enable the flag; with
   the flag off, or with no model, the assistant uses the built-in NLU.
@@ -213,7 +224,8 @@ lib/
   libraries dominate the size.
 - The 2026-12-08 release check confirmed no `INTERNET` permission, only
   `USE_BIOMETRIC` / `RECORD_AUDIO` / `USE_FINGERPRINT`, 16 KB ZIP alignment,
-  and 16 KB ELF `LOAD` alignment in the arm64 native libraries.
+  and 16 KB ELF `LOAD` alignment in the arm64 native libraries. Model
+  download links use an external-browser intent and add no network permission.
 - Voice and LLM accuracy, memory, and latency have not yet been validated on a
   real low-memory Android device.
 - iOS and macOS runners are not included in this repository yet.

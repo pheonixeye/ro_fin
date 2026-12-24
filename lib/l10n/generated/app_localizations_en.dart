@@ -1370,11 +1370,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantImportFolder => 'Pick model folder';
 
   @override
-  String get assistantImportWhisper =>
-      'Pick Whisper files (encoder, decoder, tokens)';
+  String get assistantImportWhisper => 'Pick downloaded speech model files';
 
   @override
   String get assistantImportSingle => 'Pick ONNX model + tokens';
+
+  @override
+  String get assistantImportSttHint =>
+      'Select all downloaded model files together (Whisper: encoder, decoder, tokens; SenseVoice: model, tokens).';
+
+  @override
+  String get assistantImportLlmHint =>
+      'Download a .gguf file in the browser, then attach it here.';
+
+  @override
+  String get assistantModelDownloadsTitle => 'Download models';
+
+  @override
+  String get assistantModelDownloadsHint =>
+      'Links open in your browser; Rofin itself has no internet access. Download the model files, then import them here.';
+
+  @override
+  String get assistantModelOpenPage => 'Download page';
+
+  @override
+  String get assistantModelOpenFailed => 'Could not open the download page.';
+
+  @override
+  String get assistantModelRecommended => 'Recommended';
+
+  @override
+  String assistantModelFiles(String files) {
+    return 'Files: $files';
+  }
 
   @override
   String get assistantClearModel => 'Remove speech model';

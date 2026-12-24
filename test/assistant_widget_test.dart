@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rofin/core/ai/ai_models.dart';
 import 'package:rofin/core/ai/assistant_settings.dart';
 import 'package:rofin/core/ai/offline_voice_service.dart';
 import 'package:rofin/core/database/app_database.dart';
@@ -14,6 +15,7 @@ import 'package:rofin/core/database/seed_service.dart';
 import 'package:rofin/core/models/app_settings.dart';
 import 'package:rofin/core/models/txn.dart';
 import 'package:rofin/core/providers/app_providers.dart';
+import 'package:rofin/core/services/external_link_service.dart';
 import 'package:rofin/features/assistant/assistant_controller.dart';
 import 'package:rofin/features/assistant/assistant_screen.dart';
 import 'package:rofin/l10n/generated/app_localizations.dart';
@@ -67,12 +69,12 @@ class _FakeVoiceBackend implements VoiceSttBackend {
 /// need that I/O to verify confirmation and undo.
 class _MemoryTransactionsRepository extends HiveListRepository<Txn> {
   _MemoryTransactionsRepository(Box<dynamic> box)
-      : super(
-          box: box,
-          fromMap: Txn.fromMap,
-          toMap: (txn) => txn.toMap(),
-          idOf: (txn) => txn.id,
-        );
+    : super(
+        box: box,
+        fromMap: Txn.fromMap,
+        toMap: (txn) => txn.toMap(),
+        idOf: (txn) => txn.id,
+      );
 
   final List<Txn> _items = <Txn>[];
   final StreamController<List<Txn>> _updates =
@@ -179,12 +181,15 @@ void main() {
   Widget buildApp({
     required VoiceSttBackend voiceBackend,
     AssistantConfig? configOverride,
+    ExternalLinkOpener? linkOpener,
   }) {
     return ProviderScope(
       overrides: [
         databaseProvider.overrideWithValue(db),
         transactionsRepositoryProvider.overrideWithValue(txns),
         voiceSttBackendProvider.overrideWithValue(voiceBackend),
+        if (linkOpener != null)
+          externalLinkOpenerProvider.overrideWithValue(linkOpener),
         if (configOverride != null)
           assistantConfigProvider.overrideWith(
             () => _TestAssistantConfigController(configOverride),
@@ -236,9 +241,12 @@ void main() {
   testWidgets('voice command uses offline STT backend and previews add', (
     WidgetTester tester,
   ) async {
-    final fakeModel = File('${tempDir.path}/encoder.onnx')..writeAsBytesSync(<int>[1]);
-    final fakeDecoder = File('${tempDir.path}/decoder.onnx')..writeAsBytesSync(<int>[1]);
-    final fakeTokens = File('${tempDir.path}/tokens.txt')..writeAsStringSync('a 0\n');
+    final fakeModel = File('${tempDir.path}/encoder.onnx')
+      ..writeAsBytesSync(<int>[1]);
+    final fakeDecoder = File('${tempDir.path}/decoder.onnx')
+      ..writeAsBytesSync(<int>[1]);
+    final fakeTokens = File('${tempDir.path}/tokens.txt')
+      ..writeAsStringSync('a 0\n');
 
     final voice = _FakeVoiceBackend('Spent 95 on groceries from cash');
     final config = AssistantConfig(
@@ -272,41 +280,132 @@ void main() {
     expect(find.text('Confirm & save'), findsOneWidget);
   });
 
-  testWidgets('delete command previews matching transaction and deletes on confirm', (
+  testWidgets(
+    'delete command previews matching transaction and deletes on confirm',
+    (WidgetTester tester) async {
+      final voice = _FakeVoiceBackend('');
+      await tester.pumpWidget(buildApp(voiceBackend: voice));
+      await tester.pumpAndSettle();
+
+      // First add a transaction via assistant
+      await tester.enterText(find.byType(TextField).last, 'Spent 80 on taxi');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Confirm & save'));
+      await tester.tap(find.text('Confirm & save'));
+      await tester.pumpAndSettle();
+      expect(txns.length, 1);
+
+      // Let the "Transaction saved" snackbar expire so it does not cover the
+      // input dock on the next tap.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      // Ask to delete last expense
+      await tester.enterText(
+        find.byType(TextField).last,
+        'Delete my last expense',
+      );
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Delete selected'));
+      expect(find.text('Delete selected'), findsOneWidget);
+      await tester.tap(find.text('Delete selected'));
+      await tester.pumpAndSettle();
+
+      expect(txns.length, 0);
+      expect(find.text('Deleted 1 transaction'), findsOneWidget);
+    },
+  );
+
+  testWidgets('speech model download links open in the external browser', (
+    WidgetTester tester,
+  ) async {
+    final opened = <Uri>[];
+    final voice = _FakeVoiceBackend('');
+    await tester.pumpWidget(
+      buildApp(
+        voiceBackend: voice,
+        linkOpener: (uri) async {
+          opened.add(uri);
+          return true;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.tune_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Download models'), findsOneWidget);
+    expect(find.text('Whisper Base'), findsOneWidget);
+    expect(find.text('Download page'), findsWidgets);
+
+    final whisperLink = find.byKey(const ValueKey('model-link-whisper_base'));
+    await tester.ensureVisible(whisperLink);
+    await tester.tap(whisperLink);
+    await tester.pumpAndSettle();
+
+    expect(opened, hasLength(1));
+    expect(
+      opened.single.toString(),
+      'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base',
+    );
+  });
+
+  testWidgets('hybrid mode shows local LLM download links', (
+    WidgetTester tester,
+  ) async {
+    final opened = <Uri>[];
+    final voice = _FakeVoiceBackend('');
+    await tester.pumpWidget(
+      buildApp(
+        voiceBackend: voice,
+        configOverride: const AssistantConfig(
+          engineMode: AiEngineMode.hybridLocalLlm,
+        ),
+        linkOpener: (uri) async {
+          opened.add(uri);
+          return true;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.tune_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('LFM2.5 350M (Q4_0)'), findsOneWidget);
+    expect(find.text('Qwen3 0.6B (Q4_K_M)'), findsOneWidget);
+
+    final lfmLink = find.byKey(const ValueKey('model-link-lfm25_350m_q4'));
+    await tester.ensureVisible(lfmLink);
+    await tester.tap(lfmLink);
+    await tester.pumpAndSettle();
+
+    expect(
+      opened.single.toString(),
+      'https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF',
+    );
+  });
+
+  testWidgets('failed model link launch shows a message', (
     WidgetTester tester,
   ) async {
     final voice = _FakeVoiceBackend('');
-    await tester.pumpWidget(buildApp(voiceBackend: voice));
-    await tester.pumpAndSettle();
-
-    // First add a transaction via assistant
-    await tester.enterText(find.byType(TextField).last, 'Spent 80 on taxi');
-    await tester.tap(find.byIcon(Icons.send_rounded));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Confirm & save'));
-    await tester.tap(find.text('Confirm & save'));
-    await tester.pumpAndSettle();
-    expect(txns.length, 1);
-
-    // Let the "Transaction saved" snackbar expire so it does not cover the
-    // input dock on the next tap.
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle();
-
-    // Ask to delete last expense
-    await tester.enterText(
-      find.byType(TextField).last,
-      'Delete my last expense',
+    await tester.pumpWidget(
+      buildApp(voiceBackend: voice, linkOpener: (uri) async => false),
     );
-    await tester.tap(find.byIcon(Icons.send_rounded));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Delete selected'));
-    expect(find.text('Delete selected'), findsOneWidget);
-    await tester.tap(find.text('Delete selected'));
+    await tester.tap(find.byIcon(Icons.tune_outlined));
+    await tester.pumpAndSettle();
+    final whisperLink = find.byKey(const ValueKey('model-link-whisper_base'));
+    await tester.ensureVisible(whisperLink);
+    await tester.tap(whisperLink);
     await tester.pumpAndSettle();
 
-    expect(txns.length, 0);
-    expect(find.text('Deleted 1 transaction'), findsOneWidget);
+    expect(find.text('Could not open the download page.'), findsOneWidget);
   });
 }

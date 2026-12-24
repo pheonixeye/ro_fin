@@ -43,6 +43,9 @@ dependencies:
   file_picker: ^13.4.1
   sherpa_onnx: ^2.0.3
   record: ^7.2.0
+  # Only opens model download pages in the system browser; adds no INTERNET
+  # permission to Rofin itself.
+  url_launcher: ^6.3.2
 
   # On-device GGUF inference. Phase 1 spike: the runtime is gated behind
   # ROFIN_ENABLE_LLM_RUNTIME and is not used unless explicitly enabled.

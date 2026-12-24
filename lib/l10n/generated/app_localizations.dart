@@ -2555,7 +2555,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantImportWhisper.
   ///
   /// In en, this message translates to:
-  /// **'Pick Whisper files (encoder, decoder, tokens)'**
+  /// **'Pick downloaded speech model files'**
   String get assistantImportWhisper;
 
   /// No description provided for @assistantImportSingle.
@@ -2563,6 +2563,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pick ONNX model + tokens'**
   String get assistantImportSingle;
+
+  /// No description provided for @assistantImportSttHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all downloaded model files together (Whisper: encoder, decoder, tokens; SenseVoice: model, tokens).'**
+  String get assistantImportSttHint;
+
+  /// No description provided for @assistantImportLlmHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Download a .gguf file in the browser, then attach it here.'**
+  String get assistantImportLlmHint;
+
+  /// No description provided for @assistantModelDownloadsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download models'**
+  String get assistantModelDownloadsTitle;
+
+  /// No description provided for @assistantModelDownloadsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Links open in your browser; Rofin itself has no internet access. Download the model files, then import them here.'**
+  String get assistantModelDownloadsHint;
+
+  /// No description provided for @assistantModelOpenPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Download page'**
+  String get assistantModelOpenPage;
+
+  /// No description provided for @assistantModelOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the download page.'**
+  String get assistantModelOpenFailed;
+
+  /// No description provided for @assistantModelRecommended.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended'**
+  String get assistantModelRecommended;
+
+  /// No description provided for @assistantModelFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files: {files}'**
+  String assistantModelFiles(String files);
 
   /// No description provided for @assistantClearModel.
   ///

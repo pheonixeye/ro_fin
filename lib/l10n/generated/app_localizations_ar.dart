@@ -1362,11 +1362,39 @@ class AppLocalizationsAr extends AppLocalizations {
   String get assistantImportFolder => 'اختر مجلد النموذج';
 
   @override
-  String get assistantImportWhisper =>
-      'اختر ملفات Whisper (encoder, decoder, tokens)';
+  String get assistantImportWhisper => 'اختر ملفات نموذج الصوت المنزّلة';
 
   @override
   String get assistantImportSingle => 'اختر نموذج ONNX + tokens';
+
+  @override
+  String get assistantImportSttHint =>
+      'اختر كل ملفات النموذج المنزّلة معاً (Whisper: encoder وdecoder وtokens؛ SenseVoice: model وtokens).';
+
+  @override
+  String get assistantImportLlmHint =>
+      'نزّل ملف .gguf من المتصفح ثم أرفقه هنا.';
+
+  @override
+  String get assistantModelDownloadsTitle => 'تنزيل النماذج';
+
+  @override
+  String get assistantModelDownloadsHint =>
+      'تُفتح الروابط في المتصفح؛ تطبيق روفن لا يملك اتصالاً بالإنترنت. نزّل ملفات النموذج ثم استوردها هنا.';
+
+  @override
+  String get assistantModelOpenPage => 'صفحة التنزيل';
+
+  @override
+  String get assistantModelOpenFailed => 'تعذر فتح صفحة التنزيل.';
+
+  @override
+  String get assistantModelRecommended => 'موصى به';
+
+  @override
+  String assistantModelFiles(String files) {
+    return 'الملفات: $files';
+  }
 
   @override
   String get assistantClearModel => 'إزالة نموذج الصوت';

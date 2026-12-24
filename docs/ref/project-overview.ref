@@ -1,7 +1,7 @@
 # Rofin — project overview and change log
 
-- Updated: 2026-12-08
-- Base commit: `d5622c8` plus this docs refresh (`master`)
+- Updated: 2026-12-24
+- Base commit: `70afcc2` plus current working changes (`master`)
 - Status: core finance app complete; offline assistant, voice input, and a
   gated local-LLM spike implemented. AI completion and device validation are
   still in progress.
@@ -107,6 +107,11 @@ current flat layout is intentional until the AI phases settle.
   single-file SenseVoice / Paraformer ONNX model + `tokens.txt`.
 - Imported models are copied into `rofin_models/` in the app documents
   directory. No model is bundled in the repository or APK.
+- The assistant settings sheet embeds curated download-page links (Whisper
+  tiny/base/small, SenseVoice, LFM2.5, Qwen3). Tapping **Download page** opens
+  the page in the system browser through `url_launcher` external-application
+  mode; Rofin itself has no `INTERNET` permission. The downloaded files are
+  selected with the system picker and copied into app-private storage.
 - No live transcript: the UI shows a waveform/timer, then the final text.
 - No audio or transcript is written to Hive or disk.
 - Android declares `RECORD_AUDIO`; no `INTERNET` permission.
@@ -148,13 +153,13 @@ while verifying that feature, not new scope.
 
 | Check | State |
 | --- | --- |
-| `fvm flutter analyze` | Clean at `d5622c8` |
-| Test suite | 45 passed, 1 skipped (LLM runtime smoke test without a model), verified 2026-12-08 |
+| `fvm flutter analyze` | Clean, verified 2026-12-24 |
+| Test suite | 74 passed, 1 skipped (LLM runtime smoke test without a model), verified 2026-12-24 |
 | LLM schema tests | Pass without a model |
 | LLM runtime smoke test | Skipped unless `ROFIN_LLM_MODEL_PATH` is supplied |
 | Release APK (fat) | `app-release.apk`, 185.8 MB, 3 ABIs, built 2026-12-08 |
-| Release APK (arm64) | `app-arm64-v8a-release.apk`, 70.2 MB, built 2026-12-08 — the sideload artifact |
-| APK permissions | `USE_BIOMETRIC`, `RECORD_AUDIO`, `USE_FINGERPRINT`; **no `INTERNET`** |
+| Release APK (arm64) | `app-arm64-v8a-release.apk`, 70.2 MB, built 2026-12-24 — the sideload artifact |
+| APK permissions | `USE_BIOMETRIC`, `RECORD_AUDIO`, `USE_FINGERPRINT`; **no `INTERNET`**; model links use an external-browser intent |
 | 16 KB alignment | `zipalign -c -P 16` passes; arm64 ELF `LOAD` segments are `0x4000` |
 | APK signing | Debug key (`versionName 0.1.0`, `targetSdk 36`) — fine for personal sideload |
 | Linux release bundle | `build/linux/x64/release/bundle`, 29 MB, from 2026-11-26; stale |
@@ -185,7 +190,10 @@ while verifying that feature, not new scope.
 
 ### Product and distribution
 
-- No speech or LLM model is bundled; both are user-imported today.
+- No speech or LLM model is bundled; both are user-imported today. Curated
+  download-page links are embedded in assistant settings and open in the
+  system browser, so the user can fetch models without Rofin having network
+  access.
 - Model distribution (bundle vs import vs asset pack), APK size, ABI gating,
   and the LFM/Qwen license choice are unresolved.
 - The fat APK is 185.8 MB because it contains arm64-v8a, armeabi-v7a, and

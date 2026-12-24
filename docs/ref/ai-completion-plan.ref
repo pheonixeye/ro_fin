@@ -30,7 +30,7 @@ Non-goals:
 | Read-only queries | Sum/count/avg/min/max/net/balance/compare/list | `financial_query_executor.dart` |
 | Voice capture | 16 kHz PCM via `record` | `offline_voice_service.dart` |
 | Offline STT | `sherpa_onnx` worker isolate; Whisper / SenseVoice / Paraformer | `offline_voice_service.dart` |
-| Model import | Copy to app documents; no model bundled | `local_model_manager.dart` |
+| Model import | Copy to app documents; curated download-page links open in the system browser; no `INTERNET` permission | `local_model_manager.dart`, `model_catalog.dart`, `external_link_service.dart` |
 | Optional LLM | `fllama_cpp` 1.4.0, JSON schema, metrics, compile-time flag | `lib/core/ai/llm/` |
 | Tests | NLU, executor, schema, assistant widget flow, smoke test | `test/`, `integration_test/` |
 
@@ -53,6 +53,11 @@ optional escalation path, not the product's only parser.
   speech model.
 - **Do not bundle a model yet.** Model choice and distribution stay open until
   accuracy and memory gates pass.
+- **Download links stay external.** The app embeds a curated catalog of model
+  download pages; tapping one hands the HTTPS URL to the system browser via an
+  external-app intent. Rofin keeps no `INTERNET` permission and imports the
+  downloaded file(s) through the system picker into app-private storage. Models:
+  Whisper tiny/base/small, SenseVoice int8, LFM2.5-350M Q4_0, Qwen3-0.6B Q4_K_M.
 
 ## 4. Completion phases
 

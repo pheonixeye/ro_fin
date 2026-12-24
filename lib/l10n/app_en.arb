@@ -534,8 +534,23 @@
   "assistantSttLanguage": "Voice language",
   "assistantLangAuto": "Auto (AR / EN)",
   "assistantImportFolder": "Pick model folder",
-  "assistantImportWhisper": "Pick Whisper files (encoder, decoder, tokens)",
+  "assistantImportWhisper": "Pick downloaded speech model files",
   "assistantImportSingle": "Pick ONNX model + tokens",
+  "assistantImportSttHint": "Select all downloaded model files together (Whisper: encoder, decoder, tokens; SenseVoice: model, tokens).",
+  "assistantImportLlmHint": "Download a .gguf file in the browser, then attach it here.",
+  "assistantModelDownloadsTitle": "Download models",
+  "assistantModelDownloadsHint": "Links open in your browser; Rofin itself has no internet access. Download the model files, then import them here.",
+  "assistantModelOpenPage": "Download page",
+  "assistantModelOpenFailed": "Could not open the download page.",
+  "assistantModelRecommended": "Recommended",
+  "assistantModelFiles": "Files: {files}",
+  "@assistantModelFiles": {
+    "placeholders": {
+      "files": {
+        "type": "String"
+      }
+    }
+  },
   "assistantClearModel": "Remove speech model",
   "assistantModelImported": "Offline speech model loaded",
   "assistantModelImportFailed": "Could not find valid ONNX + tokens.txt files",
