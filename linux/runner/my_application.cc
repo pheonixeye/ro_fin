@@ -33,7 +33,7 @@ static void my_application_activate(GApplication* application) {
   // gtk_header_bar_set_show_close_button(header_bar, TRUE);
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
-  gtk_window_set_title(window, "Rofin");
+  gtk_window_set_title(window, "Fahim Afandi");
 
   // Load the app icon from the bundle so the window matches the launcher icon.
   g_autofree gchar* exe_path = g_file_read_link("/proc/self/exe", nullptr);

@@ -81,7 +81,7 @@ void main() {
     );
 
     expect(
-      find.text('Rofin could not open its encrypted database'),
+      find.text('Fahim Afandi could not open its encrypted database'),
       findsOneWidget,
     );
     expect(find.text('Reset local data'), findsOneWidget);

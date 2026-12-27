@@ -10,7 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appName => 'Rofin';
+  String get appName => 'Fahim Afandi';
 
   @override
   String get appTagline =>
@@ -606,7 +606,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noRecurringBody =>
-      'Add rent, salaries, or subscriptions once and Rofin will post them for you.';
+      'Add rent, salaries, or subscriptions once and Fahim Afandi will post them for you.';
 
   @override
   String get frequency => 'Frequency';
@@ -640,7 +640,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autoPostHint =>
-      'Rofin posts the transaction when it is due. You can turn this off and post manually.';
+      'Fahim Afandi posts the transaction when it is due. You can turn this off and post manually.';
 
   @override
   String get paused => 'Paused';
@@ -751,7 +751,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appLockHint =>
-      'Ask for your device PIN, pattern, or biometrics when opening Rofin.';
+      'Ask for your device PIN, pattern, or biometrics when opening Fahim Afandi.';
 
   @override
   String get autoLock => 'Auto-lock';
@@ -776,7 +776,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hideInRecentsHint =>
-      'Hides Rofin in recent apps and blocks screenshots. You can still take manual backups.';
+      'Hides Fahim Afandi in recent apps and blocks screenshots. You can still take manual backups.';
 
   @override
   String get deviceAuthUnavailable => 'Device lock unavailable';
@@ -824,7 +824,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dataReset => 'All data reset';
 
   @override
-  String get aboutRofin => 'About Rofin';
+  String get aboutApp => 'About Fahim Afandi';
 
   @override
   String version(String version) {
@@ -836,7 +836,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyHint =>
-      'Rofin works fully offline. Your data stays on this device, encrypted at rest. No account, no cloud, no tracking.';
+      'Fahim Afandi works fully offline. Your data stays on this device, encrypted at rest. No account, no cloud, no tracking.';
 
   @override
   String get madeWith => 'Made for the job and the business.';
@@ -870,14 +870,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingFeatureSecureBody =>
-      'Open Rofin with your fingerprint, face, or device PIN. Nothing else to remember.';
+      'Open Fahim Afandi with your fingerprint, face, or device PIN. Nothing else to remember.';
 
   @override
   String get onboardingPreferencesTitle => 'Make it yours';
 
   @override
   String get onboardingPreferencesBody =>
-      'Choose how Rofin looks and speaks. You can change all of this later in Settings.';
+      'Choose how Fahim Afandi looks and speaks. You can change all of this later in Settings.';
 
   @override
   String get onboardingLanguage => 'Language';
@@ -896,7 +896,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your data never leaves this device unless you export a backup.';
 
   @override
-  String get onboardingWelcome => 'Welcome to Rofin';
+  String get onboardingWelcome => 'Welcome to Fahim Afandi';
 
   @override
   String onboardingStepOf(int current, int total) {
@@ -907,7 +907,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboardingContinue => 'Continue';
 
   @override
-  String get onboardingLockTitle => 'Protect Rofin';
+  String get onboardingLockTitle => 'Protect Fahim Afandi';
 
   @override
   String get onboardingLockBody =>
@@ -923,7 +923,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboardingDone => 'You\'re all set';
 
   @override
-  String get lockTitle => 'Rofin is locked';
+  String get lockTitle => 'Fahim Afandi is locked';
 
   @override
   String get lockSubtitle =>
@@ -936,7 +936,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unlocking => 'Unlocking…';
 
   @override
-  String get unlockPrompt => 'Unlock Rofin to continue';
+  String get unlockPrompt => 'Unlock Fahim Afandi to continue';
 
   @override
   String get lockError => 'Could not unlock. Try again.';
@@ -948,7 +948,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tryAgain => 'Try again';
 
   @override
-  String get appLocked => 'Rofin locked';
+  String get appLocked => 'Fahim Afandi locked';
 
   @override
   String get exportBackup => 'Export backup';
@@ -962,7 +962,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importBackupHint =>
-      'Restore from a Rofin backup file. This replaces everything on this device.';
+      'Restore from a Fahim Afandi backup file. This replaces everything on this device.';
 
   @override
   String get encryptBackup => 'Encrypt with a password';
@@ -1013,7 +1013,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoreFailed => 'Could not restore backup';
 
   @override
-  String get invalidBackup => 'This file is not a valid Rofin backup.';
+  String get invalidBackup => 'This file is not a valid Fahim Afandi backup.';
 
   @override
   String get wrongPassword => 'Wrong password or damaged backup.';
@@ -1056,7 +1056,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chooseFile => 'Choose file';
 
   @override
-  String get backupFileType => 'Rofin backup';
+  String get backupFileType => 'Fahim Afandi backup';
 
   @override
   String get requiredField => 'This field is required';
@@ -1352,7 +1352,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantEngineHybridHint =>
-      'Uses built-in NLU first and delegates complex commands to a local GGUF model.';
+      'Uses deterministic NLU for dates and filters, and consults a local GGUF model for queries, reports, and complex commands.';
 
   @override
   String get assistantSttSection => 'Embedded Offline Speech (sherpa-onnx)';
@@ -1365,6 +1365,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantLangAuto => 'Auto (AR / EN)';
+
+  @override
+  String get assistantSttAccuracyHint =>
+      'Tip: for better Arabic accuracy, use Whisper Small and choose Arabic or English explicitly instead of Auto.';
 
   @override
   String get assistantImportFolder => 'Pick model folder';
@@ -1388,7 +1392,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantModelDownloadsHint =>
-      'Links open in your browser; Rofin itself has no internet access. Download the model files, then import them here.';
+      'Links open in your browser; Fahim Afandi itself has no internet access. Download the model files, then import them here.';
 
   @override
   String get assistantModelOpenPage => 'Download page';
@@ -1409,7 +1413,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get floatingAssistantToggleHint =>
-      'Show a movable mic button over other apps. Tap it to speak a command without opening Rofin.';
+      'Show a floating mic button over other apps. Tap it to speak without opening or unlocking Fahim Afandi.';
 
   @override
   String get floatingAssistantPermissionDenied =>
@@ -1427,9 +1431,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickAssistantTitle => 'Quick assistant';
 
   @override
-  String get quickAssistantLocked => 'Unlock to use the quick assistant';
-
-  @override
   String get quickAssistantListeningHint =>
       'Speak your command, then tap Stop & transcribe.';
 
@@ -1438,7 +1439,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get quickAssistantNeedModel =>
-      'Set up a voice model in Rofin settings before using the quick assistant.';
+      'Set up a voice model in Fahim Afandi settings before using the quick assistant.';
 
   @override
   String get assistantClearModel => 'Remove speech model';
@@ -1462,6 +1463,52 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get assistantLlmNotAttached =>
       'No local LLM file attached (using Built-in NLU)';
+
+  @override
+  String get assistantEngineLocalLlm => 'Local LLM';
+
+  @override
+  String get assistantEngineBuiltInNlu => 'Built-in NLU';
+
+  @override
+  String get assistantLlmStatusReady =>
+      'Ready — queries, reports, and complex commands use this model.';
+
+  @override
+  String get assistantLlmStatusDisabledByBuild =>
+      'LLM runtime is disabled in this build.';
+
+  @override
+  String get assistantLlmStatusUnsupported =>
+      'Local LLM is not supported on this device.';
+
+  @override
+  String get assistantLlmStatusMissing =>
+      'Model file is missing; attach a GGUF file again.';
+
+  @override
+  String assistantLlmLastRun(
+    String prompt,
+    String completion,
+    String tps,
+    String rss,
+  ) {
+    return 'Last run: $prompt prompt tokens, $completion output tokens, $tps tok/s, RSS $rss MB';
+  }
+
+  @override
+  String assistantLlmLastError(String error) {
+    return 'Last run failed: $error';
+  }
+
+  @override
+  String get assistantPeriodComparison => 'Period comparison';
+
+  @override
+  String get assistantChange => 'Change';
+
+  @override
+  String get assistantPreviousPeriod => 'Previous period';
 
   @override
   String get assistantMicPermissionDenied =>

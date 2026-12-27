@@ -10,6 +10,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/currency.dart';
 import '../../core/utils/digits.dart';
 import '../../core/utils/l10n.dart';
+import '../../core/widgets/app_logo.dart';
 import '../../core/widgets/common.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../assistant/assistant_settings_sheet.dart';
@@ -291,14 +292,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           borderRadius: BorderRadius.circular(14),
         ),
         alignment: Alignment.center,
-        child: const Text(
-          'R',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        child: const AppLogo(size: 48, borderRadius: 14),
       ),
       children: <Widget>[
         const SizedBox(height: 8),
@@ -366,14 +360,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ),
                   alignment: Alignment.center,
-                  child: const Text(
-                    'R',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  child: const AppLogo(size: 54, borderRadius: 17),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -656,7 +643,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               children: <Widget>[
                 ListTile(
                   leading: const Icon(Icons.info_outline),
-                  title: Text(l10n.aboutRofin),
+                  title: Text(l10n.aboutApp),
                   subtitle: Text(l10n.version(_version)),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _showAbout,

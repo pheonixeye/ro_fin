@@ -53,7 +53,7 @@ class _BootstrapAppState extends State<_BootstrapApp> {
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           final error = snapshot.error!;
-          debugPrint('Rofin failed to start: $error');
+          debugPrint('Fahim Afandi failed to start: $error');
           return StartupErrorApp(error: error, onReset: _reset);
         }
         final bootstrap = snapshot.data;
@@ -105,8 +105,8 @@ class StartupErrorApp extends StatelessWidget {
   bool get _isArabic => PlatformDispatcher.instance.locale.languageCode == 'ar';
 
   String get _title => _isArabic
-      ? 'تعذّر على روفن فتح قاعدة البيانات المشفّرة'
-      : 'Rofin could not open its encrypted database';
+      ? 'تعذّر على فهيم افندي فتح قاعدة البيانات المشفّرة'
+      : 'Fahim Afandi could not open its encrypted database';
 
   String get _body => _isArabic
       ? 'لم يعد مفتاح التشفير على هذا الجهاز مطابقاً لبياناتك المحفوظة. '

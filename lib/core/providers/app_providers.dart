@@ -421,7 +421,7 @@ class AppLockController extends Notifier<LockState> {
     }
     state = const LockState(LockStatus.unlocking);
     final outcome = await auth.authenticate(
-      'Unlock Rofin to continue',
+      'Unlock Fahim Afandi to continue',
     );
     if (outcome == AuthOutcome.success) {
       state = const LockState(LockStatus.unlocked);

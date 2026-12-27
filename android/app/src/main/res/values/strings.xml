@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">فهيم افندي</string>
-    <string name="floating_assistant_notification_title">Rofin quick assistant</string>
+    <string name="app_name">Fahim Afandi</string>
+    <string name="floating_assistant_notification_title">Fahim Afandi quick assistant</string>
     <string name="floating_assistant_notification_text">Floating mic button is active</string>
     <string name="floating_assistant_channel_name">Floating assistant</string>
-    <string name="floating_assistant_button_desc">Open Rofin quick assistant</string>
+    <string name="floating_assistant_button_desc">Open Fahim Afandi quick assistant</string>
 </resources>

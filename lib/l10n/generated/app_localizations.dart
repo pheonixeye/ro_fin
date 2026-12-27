@@ -101,7 +101,7 @@ abstract class AppLocalizations {
   /// No description provided for @appName.
   ///
   /// In en, this message translates to:
-  /// **'Rofin'**
+  /// **'Fahim Afandi'**
   String get appName;
 
   /// No description provided for @appTagline.
@@ -1175,7 +1175,7 @@ abstract class AppLocalizations {
   /// No description provided for @noRecurringBody.
   ///
   /// In en, this message translates to:
-  /// **'Add rent, salaries, or subscriptions once and Rofin will post them for you.'**
+  /// **'Add rent, salaries, or subscriptions once and Fahim Afandi will post them for you.'**
   String get noRecurringBody;
 
   /// No description provided for @frequency.
@@ -1241,7 +1241,7 @@ abstract class AppLocalizations {
   /// No description provided for @autoPostHint.
   ///
   /// In en, this message translates to:
-  /// **'Rofin posts the transaction when it is due. You can turn this off and post manually.'**
+  /// **'Fahim Afandi posts the transaction when it is due. You can turn this off and post manually.'**
   String get autoPostHint;
 
   /// No description provided for @paused.
@@ -1451,7 +1451,7 @@ abstract class AppLocalizations {
   /// No description provided for @appLockHint.
   ///
   /// In en, this message translates to:
-  /// **'Ask for your device PIN, pattern, or biometrics when opening Rofin.'**
+  /// **'Ask for your device PIN, pattern, or biometrics when opening Fahim Afandi.'**
   String get appLockHint;
 
   /// No description provided for @autoLock.
@@ -1499,7 +1499,7 @@ abstract class AppLocalizations {
   /// No description provided for @hideInRecentsHint.
   ///
   /// In en, this message translates to:
-  /// **'Hides Rofin in recent apps and blocks screenshots. You can still take manual backups.'**
+  /// **'Hides Fahim Afandi in recent apps and blocks screenshots. You can still take manual backups.'**
   String get hideInRecentsHint;
 
   /// No description provided for @deviceAuthUnavailable.
@@ -1586,11 +1586,11 @@ abstract class AppLocalizations {
   /// **'All data reset'**
   String get dataReset;
 
-  /// No description provided for @aboutRofin.
+  /// No description provided for @aboutApp.
   ///
   /// In en, this message translates to:
-  /// **'About Rofin'**
-  String get aboutRofin;
+  /// **'About Fahim Afandi'**
+  String get aboutApp;
 
   /// No description provided for @version.
   ///
@@ -1607,7 +1607,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyHint.
   ///
   /// In en, this message translates to:
-  /// **'Rofin works fully offline. Your data stays on this device, encrypted at rest. No account, no cloud, no tracking.'**
+  /// **'Fahim Afandi works fully offline. Your data stays on this device, encrypted at rest. No account, no cloud, no tracking.'**
   String get privacyHint;
 
   /// No description provided for @madeWith.
@@ -1667,7 +1667,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardingFeatureSecureBody.
   ///
   /// In en, this message translates to:
-  /// **'Open Rofin with your fingerprint, face, or device PIN. Nothing else to remember.'**
+  /// **'Open Fahim Afandi with your fingerprint, face, or device PIN. Nothing else to remember.'**
   String get onboardingFeatureSecureBody;
 
   /// No description provided for @onboardingPreferencesTitle.
@@ -1679,7 +1679,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardingPreferencesBody.
   ///
   /// In en, this message translates to:
-  /// **'Choose how Rofin looks and speaks. You can change all of this later in Settings.'**
+  /// **'Choose how Fahim Afandi looks and speaks. You can change all of this later in Settings.'**
   String get onboardingPreferencesBody;
 
   /// No description provided for @onboardingLanguage.
@@ -1715,7 +1715,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardingWelcome.
   ///
   /// In en, this message translates to:
-  /// **'Welcome to Rofin'**
+  /// **'Welcome to Fahim Afandi'**
   String get onboardingWelcome;
 
   /// No description provided for @onboardingStepOf.
@@ -1733,7 +1733,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardingLockTitle.
   ///
   /// In en, this message translates to:
-  /// **'Protect Rofin'**
+  /// **'Protect Fahim Afandi'**
   String get onboardingLockTitle;
 
   /// No description provided for @onboardingLockBody.
@@ -1763,7 +1763,7 @@ abstract class AppLocalizations {
   /// No description provided for @lockTitle.
   ///
   /// In en, this message translates to:
-  /// **'Rofin is locked'**
+  /// **'Fahim Afandi is locked'**
   String get lockTitle;
 
   /// No description provided for @lockSubtitle.
@@ -1787,7 +1787,7 @@ abstract class AppLocalizations {
   /// No description provided for @unlockPrompt.
   ///
   /// In en, this message translates to:
-  /// **'Unlock Rofin to continue'**
+  /// **'Unlock Fahim Afandi to continue'**
   String get unlockPrompt;
 
   /// No description provided for @lockError.
@@ -1811,7 +1811,7 @@ abstract class AppLocalizations {
   /// No description provided for @appLocked.
   ///
   /// In en, this message translates to:
-  /// **'Rofin locked'**
+  /// **'Fahim Afandi locked'**
   String get appLocked;
 
   /// No description provided for @exportBackup.
@@ -1835,7 +1835,7 @@ abstract class AppLocalizations {
   /// No description provided for @importBackupHint.
   ///
   /// In en, this message translates to:
-  /// **'Restore from a Rofin backup file. This replaces everything on this device.'**
+  /// **'Restore from a Fahim Afandi backup file. This replaces everything on this device.'**
   String get importBackupHint;
 
   /// No description provided for @encryptBackup.
@@ -1931,7 +1931,7 @@ abstract class AppLocalizations {
   /// No description provided for @invalidBackup.
   ///
   /// In en, this message translates to:
-  /// **'This file is not a valid Rofin backup.'**
+  /// **'This file is not a valid Fahim Afandi backup.'**
   String get invalidBackup;
 
   /// No description provided for @wrongPassword.
@@ -2009,7 +2009,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupFileType.
   ///
   /// In en, this message translates to:
-  /// **'Rofin backup'**
+  /// **'Fahim Afandi backup'**
   String get backupFileType;
 
   /// No description provided for @requiredField.
@@ -2519,7 +2519,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantEngineHybridHint.
   ///
   /// In en, this message translates to:
-  /// **'Uses built-in NLU first and delegates complex commands to a local GGUF model.'**
+  /// **'Uses deterministic NLU for dates and filters, and consults a local GGUF model for queries, reports, and complex commands.'**
   String get assistantEngineHybridHint;
 
   /// No description provided for @assistantSttSection.
@@ -2545,6 +2545,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Auto (AR / EN)'**
   String get assistantLangAuto;
+
+  /// No description provided for @assistantSttAccuracyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tip: for better Arabic accuracy, use Whisper Small and choose Arabic or English explicitly instead of Auto.'**
+  String get assistantSttAccuracyHint;
 
   /// No description provided for @assistantImportFolder.
   ///
@@ -2585,7 +2591,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantModelDownloadsHint.
   ///
   /// In en, this message translates to:
-  /// **'Links open in your browser; Rofin itself has no internet access. Download the model files, then import them here.'**
+  /// **'Links open in your browser; Fahim Afandi itself has no internet access. Download the model files, then import them here.'**
   String get assistantModelDownloadsHint;
 
   /// No description provided for @assistantModelOpenPage.
@@ -2621,7 +2627,7 @@ abstract class AppLocalizations {
   /// No description provided for @floatingAssistantToggleHint.
   ///
   /// In en, this message translates to:
-  /// **'Show a movable mic button over other apps. Tap it to speak a command without opening Rofin.'**
+  /// **'Show a floating mic button over other apps. Tap it to speak without opening or unlocking Fahim Afandi.'**
   String get floatingAssistantToggleHint;
 
   /// No description provided for @floatingAssistantPermissionDenied.
@@ -2648,12 +2654,6 @@ abstract class AppLocalizations {
   /// **'Quick assistant'**
   String get quickAssistantTitle;
 
-  /// No description provided for @quickAssistantLocked.
-  ///
-  /// In en, this message translates to:
-  /// **'Unlock to use the quick assistant'**
-  String get quickAssistantLocked;
-
   /// No description provided for @quickAssistantListeningHint.
   ///
   /// In en, this message translates to:
@@ -2669,7 +2669,7 @@ abstract class AppLocalizations {
   /// No description provided for @quickAssistantNeedModel.
   ///
   /// In en, this message translates to:
-  /// **'Set up a voice model in Rofin settings before using the quick assistant.'**
+  /// **'Set up a voice model in Fahim Afandi settings before using the quick assistant.'**
   String get quickAssistantNeedModel;
 
   /// No description provided for @assistantClearModel.
@@ -2713,6 +2713,77 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No local LLM file attached (using Built-in NLU)'**
   String get assistantLlmNotAttached;
+
+  /// No description provided for @assistantEngineLocalLlm.
+  ///
+  /// In en, this message translates to:
+  /// **'Local LLM'**
+  String get assistantEngineLocalLlm;
+
+  /// No description provided for @assistantEngineBuiltInNlu.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in NLU'**
+  String get assistantEngineBuiltInNlu;
+
+  /// No description provided for @assistantLlmStatusReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready — queries, reports, and complex commands use this model.'**
+  String get assistantLlmStatusReady;
+
+  /// No description provided for @assistantLlmStatusDisabledByBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'LLM runtime is disabled in this build.'**
+  String get assistantLlmStatusDisabledByBuild;
+
+  /// No description provided for @assistantLlmStatusUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Local LLM is not supported on this device.'**
+  String get assistantLlmStatusUnsupported;
+
+  /// No description provided for @assistantLlmStatusMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Model file is missing; attach a GGUF file again.'**
+  String get assistantLlmStatusMissing;
+
+  /// No description provided for @assistantLlmLastRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Last run: {prompt} prompt tokens, {completion} output tokens, {tps} tok/s, RSS {rss} MB'**
+  String assistantLlmLastRun(
+    String prompt,
+    String completion,
+    String tps,
+    String rss,
+  );
+
+  /// No description provided for @assistantLlmLastError.
+  ///
+  /// In en, this message translates to:
+  /// **'Last run failed: {error}'**
+  String assistantLlmLastError(String error);
+
+  /// No description provided for @assistantPeriodComparison.
+  ///
+  /// In en, this message translates to:
+  /// **'Period comparison'**
+  String get assistantPeriodComparison;
+
+  /// No description provided for @assistantChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get assistantChange;
+
+  /// No description provided for @assistantPreviousPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous period'**
+  String get assistantPreviousPeriod;
 
   /// No description provided for @assistantMicPermissionDenied.
   ///

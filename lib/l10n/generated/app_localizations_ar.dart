@@ -10,7 +10,7 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get appName => 'روفن';
+  String get appName => 'فهيم افندي';
 
   @override
   String get appTagline => 'أموالك الشخصية والعملية في مكان واحد خاص.';
@@ -602,7 +602,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get noRecurringBody =>
-      'أضف الإيجار أو الرواتب أو الاشتراكات مرة واحدة وسيسجلها روفن تلقائياً.';
+      'أضف الإيجار أو الرواتب أو الاشتراكات مرة واحدة وسيسجلها فهيم افندي تلقائياً.';
 
   @override
   String get frequency => 'التكرار';
@@ -636,7 +636,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get autoPostHint =>
-      'يسجل روفن المعاملة عند استحقاقها. يمكنك إيقاف ذلك وتسجيلها يدوياً.';
+      'يسجل فهيم افندي المعاملة عند استحقاقها. يمكنك إيقاف ذلك وتسجيلها يدوياً.';
 
   @override
   String get paused => 'متوقفة';
@@ -745,7 +745,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get appLock => 'قفل التطبيق';
 
   @override
-  String get appLockHint => 'اطلب رمز جهازك أو نمطه أو بصمتك عند فتح روفن.';
+  String get appLockHint =>
+      'اطلب رمز جهازك أو نمطه أو بصمتك عند فتح فهيم افندي.';
 
   @override
   String get autoLock => 'القفل التلقائي';
@@ -770,7 +771,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get hideInRecentsHint =>
-      'يخفي روفن في التطبيقات الحديثة ويمنع لقطات الشاشة. يمكنك أخذ نسخ احتياطية يدوياً.';
+      'يخفي فهيم افندي في التطبيقات الحديثة ويمنع لقطات الشاشة. يمكنك أخذ نسخ احتياطية يدوياً.';
 
   @override
   String get deviceAuthUnavailable => 'قفل الجهاز غير متاح';
@@ -817,7 +818,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get dataReset => 'تم مسح كل البيانات';
 
   @override
-  String get aboutRofin => 'حول روفن';
+  String get aboutApp => 'حول فهيم افندي';
 
   @override
   String version(String version) {
@@ -829,7 +830,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get privacyHint =>
-      'يعمل روفن دون اتصال بالكامل. تبقى بياناتك على هذا الجهاز ومشفرة. لا حساب، لا سحابة، لا تتبع.';
+      'يعمل فهيم افندي دون اتصال بالكامل. تبقى بياناتك على هذا الجهاز ومشفرة. لا حساب، لا سحابة، لا تتبع.';
 
   @override
   String get madeWith => 'صُنع للوظيفة والعمل.';
@@ -863,14 +864,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get onboardingFeatureSecureBody =>
-      'افتح روفن ببصمتك أو وجهك أو رمز جهازك. لا شيء آخر لتتذكره.';
+      'افتح فهيم افندي ببصمتك أو وجهك أو رمز جهازك. لا شيء آخر لتتذكره.';
 
   @override
   String get onboardingPreferencesTitle => 'اجعله على ذوقك';
 
   @override
   String get onboardingPreferencesBody =>
-      'اختر شكل روفن ولغته. يمكنك تغيير كل ذلك لاحقاً من الإعدادات.';
+      'اختر شكل فهيم افندي ولغته. يمكنك تغيير كل ذلك لاحقاً من الإعدادات.';
 
   @override
   String get onboardingLanguage => 'اللغة';
@@ -889,7 +890,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'لا تغادر بياناتك هذا الجهاز إلا إذا صدّرت نسخة احتياطية.';
 
   @override
-  String get onboardingWelcome => 'مرحباً بك في روفن';
+  String get onboardingWelcome => 'مرحباً بك في فهيم افندي';
 
   @override
   String onboardingStepOf(int current, int total) {
@@ -900,7 +901,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get onboardingContinue => 'متابعة';
 
   @override
-  String get onboardingLockTitle => 'احمِ روفن';
+  String get onboardingLockTitle => 'احمِ فهيم افندي';
 
   @override
   String get onboardingLockBody =>
@@ -916,7 +917,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get onboardingDone => 'كل شيء جاهز';
 
   @override
-  String get lockTitle => 'روفن مقفل';
+  String get lockTitle => 'فهيم افندي مقفل';
 
   @override
   String get lockSubtitle => 'افتح القفل برمز جهازك أو نمطه أو بصمتك.';
@@ -928,7 +929,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get unlocking => 'جارٍ فتح القفل…';
 
   @override
-  String get unlockPrompt => 'افتح قفل روفن للمتابعة';
+  String get unlockPrompt => 'افتح قفل فهيم افندي للمتابعة';
 
   @override
   String get lockError => 'تعذر فتح القفل. حاول مرة أخرى.';
@@ -940,7 +941,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get tryAgain => 'إعادة المحاولة';
 
   @override
-  String get appLocked => 'روفن مقفل';
+  String get appLocked => 'فهيم افندي مقفل';
 
   @override
   String get exportBackup => 'تصدير نسخة احتياطية';
@@ -954,7 +955,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get importBackupHint =>
-      'استعد من ملف نسخة روفن. سيستبدل كل شيء على هذا الجهاز.';
+      'استعد من ملف نسخة فهيم افندي. سيستبدل كل شيء على هذا الجهاز.';
 
   @override
   String get encryptBackup => 'تشفير بكلمة مرور';
@@ -1005,7 +1006,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get restoreFailed => 'تعذر استعادة النسخة الاحتياطية';
 
   @override
-  String get invalidBackup => 'هذا الملف ليس نسخة روفن صالحة.';
+  String get invalidBackup => 'هذا الملف ليس نسخة فهيم افندي صالحة.';
 
   @override
   String get wrongPassword => 'كلمة مرور خاطئة أو نسخة تالفة.';
@@ -1048,7 +1049,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chooseFile => 'اختر ملفاً';
 
   @override
-  String get backupFileType => 'نسخة روفن';
+  String get backupFileType => 'نسخة فهيم افندي';
 
   @override
   String get requiredField => 'هذا الحقل مطلوب';
@@ -1344,7 +1345,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get assistantEngineHybridHint =>
-      'يستخدم المحرك المدمج أولاً ويستعين بنموذج GGUF محلي للأوامر المركبة.';
+      'يستخدم المحلل المدمج للتواريخ والفلاتر ويستعين بنموذج GGUF محلي للاستعلامات والتقارير والأوامر المعقدة.';
 
   @override
   String get assistantSttSection => 'التعرف الصوتي المحلي المدمج (sherpa-onnx)';
@@ -1357,6 +1358,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get assistantLangAuto => 'تلقائي (عربي / إنجليزي)';
+
+  @override
+  String get assistantSttAccuracyHint =>
+      'نصيحة: لدقة أفضل بالعربية استخدم Whisper Small واختر العربية أو الإنجليزية صراحةً بدلاً من التلقائي.';
 
   @override
   String get assistantImportFolder => 'اختر مجلد النموذج';
@@ -1380,7 +1385,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get assistantModelDownloadsHint =>
-      'تُفتح الروابط في المتصفح؛ تطبيق روفن لا يملك اتصالاً بالإنترنت. نزّل ملفات النموذج ثم استوردها هنا.';
+      'تُفتح الروابط في المتصفح؛ تطبيق فهيم افندي لا يملك اتصالاً بالإنترنت. نزّل ملفات النموذج ثم استوردها هنا.';
 
   @override
   String get assistantModelOpenPage => 'صفحة التنزيل';
@@ -1401,7 +1406,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get floatingAssistantToggleHint =>
-      'إظهار زر ميكروفون متحرك فوق التطبيقات الأخرى. اضغط عليه للتحدث دون فتح روفن.';
+      'إظهار زر ميكروفون متحرك فوق التطبيقات الأخرى. اضغط عليه للتحدث دون فتح فهيم افندي أو فتح قفله.';
 
   @override
   String get floatingAssistantPermissionDenied =>
@@ -1418,9 +1423,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get quickAssistantTitle => 'المساعد السريع';
 
   @override
-  String get quickAssistantLocked => 'افتح القفل لاستخدام المساعد السريع';
-
-  @override
   String get quickAssistantListeningHint =>
       'تحدث بأمرك ثم اضغط إيقاف وتحويل النص.';
 
@@ -1429,7 +1431,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get quickAssistantNeedModel =>
-      'أضف نموذج صوت من إعدادات روفن قبل استخدام المساعد السريع.';
+      'أضف نموذج صوت من إعدادات فهيم افندي قبل استخدام المساعد السريع.';
 
   @override
   String get assistantClearModel => 'إزالة نموذج الصوت';
@@ -1453,6 +1455,52 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get assistantLlmNotAttached =>
       'لا يوجد نموذج محلي مرفق (يعمل بالمحرك المدمج)';
+
+  @override
+  String get assistantEngineLocalLlm => 'نموذج محلي';
+
+  @override
+  String get assistantEngineBuiltInNlu => 'المحرك المدمج';
+
+  @override
+  String get assistantLlmStatusReady =>
+      'جاهز — الاستعلامات والتقارير والأوامر المعقدة تستخدم هذا النموذج.';
+
+  @override
+  String get assistantLlmStatusDisabledByBuild =>
+      'محرك النموذج المحلي معطّل في هذا الإصدار.';
+
+  @override
+  String get assistantLlmStatusUnsupported =>
+      'النموذج المحلي غير مدعوم على هذا الجهاز.';
+
+  @override
+  String get assistantLlmStatusMissing =>
+      'ملف النموذج غير موجود؛ أرفق ملف GGUF مرة أخرى.';
+
+  @override
+  String assistantLlmLastRun(
+    String prompt,
+    String completion,
+    String tps,
+    String rss,
+  ) {
+    return 'آخر تشغيل: $prompt رمز إدخال، $completion رمز إخراج، $tps رمز/ث، الذاكرة $rss م.ب';
+  }
+
+  @override
+  String assistantLlmLastError(String error) {
+    return 'فشل آخر تشغيل: $error';
+  }
+
+  @override
+  String get assistantPeriodComparison => 'مقارنة الفترات';
+
+  @override
+  String get assistantChange => 'التغير';
+
+  @override
+  String get assistantPreviousPeriod => 'الفترة السابقة';
 
   @override
   String get assistantMicPermissionDenied =>

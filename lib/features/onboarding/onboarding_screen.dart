@@ -7,6 +7,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/currency.dart';
 import '../../core/utils/l10n.dart';
+import '../../core/widgets/app_logo.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -91,13 +92,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       borderRadius: BorderRadius.circular(13),
                     ),
                     alignment: Alignment.center,
-                    child: Text(
-                      'R',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        color: theme.colorScheme.onPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    child: const AppLogo(size: 42, borderRadius: 13),
                   ),
                   const SizedBox(width: 12),
                   Text(

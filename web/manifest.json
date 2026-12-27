@@ -1,11 +1,11 @@
 {
-    "name": "ro_fin",
-    "short_name": "ro_fin",
+    "name": "Fahim Afandi",
+    "short_name": "Fahim Afandi",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "A private, bilingual income and expense tracker for personal and business finances.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

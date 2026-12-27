@@ -108,7 +108,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         db: ref.read(databaseProvider),
         password: password,
       );
-      final fileName = 'rofin-backup-${_timestamp()}.json';
+      final fileName = 'fahim-afandi-backup-${_timestamp()}.json';
       final savedPath = await _shareBytes(
         bytes: bytes,
         fileName: fileName,
@@ -291,7 +291,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         categories: ref.read(categoriesRepositoryProvider).getAll(),
         spaces: ref.read(spacesRepositoryProvider).getAll(),
       );
-      final fileName = 'rofin-transactions-${_timestamp()}.csv';
+      final fileName = 'fahim-afandi-transactions-${_timestamp()}.csv';
       final savedPath = await _shareBytes(
         bytes: bytes,
         fileName: fileName,
