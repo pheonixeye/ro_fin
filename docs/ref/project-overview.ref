@@ -1,7 +1,7 @@
 # Fahim Afandi (Rofin) — project overview and change log
 
 - Updated: 2026-12-27
-- Base commit: `8e349eb` plus current working changes (`master`)
+- Base commit: `8e349eb` plus `ba6b973`, `6777ec8`, `a8b88b1` (`master`)
 - Status: core finance app complete; offline assistant, voice input, floating
   quick assistant, and local-LLM runtime implemented. The 2026-12-27 fixes are
   analyzer/test/build verified; device re-validation and model accuracy
@@ -199,7 +199,7 @@ structure. The assistant commit is the product feature; the fllama commit is an
 isolated spike behind a compile-time flag. Later local commits added prompt
 grounding (`70afcc2`), curated download links (`aca7079`), the Android floating
 quick assistant (`72cb86d`, device fixes in `8e349eb`), and the Fahim Afandi
-branding/icon updates (`5f7cdc5`, `4dbe76e`). The 2026-12-27 working changes
+branding/icon updates (`5f7cdc5`, `4dbe76e`). The 2026-12-27 commits
 cover the six device-test notes: auth-free quick assistant + reboot restore,
 voice capture improvements, responsive reports, visible truthful LLM status,
 and flexible date/comparison/report queries.
