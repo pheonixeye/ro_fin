@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
@@ -292,9 +293,23 @@ class FloatingAssistantService : Service() {
     companion object {
         const val CHANNEL_ID = "rofin_floating_assistant"
         const val NOTIFICATION_ID = 4201
+        private const val PREFS_NAME = "rofin_floating_assistant"
+        private const val PREF_ENABLED = "enabled"
 
         @Volatile
         var isRunning: Boolean = false
             private set
+
+        fun setEnabledPreference(context: Context, enabled: Boolean) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREF_ENABLED, enabled)
+                .apply()
+        }
+
+        fun isEnabledPreference(context: Context): Boolean {
+            return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(PREF_ENABLED, false)
+        }
     }
 }

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/providers/app_providers.dart';
 import '../../core/services/floating_assistant_service.dart';
 import 'assistant_controller.dart';
 import 'quick_assistant_controller.dart';
@@ -42,11 +41,22 @@ class _QuickAssistantHostState extends ConsumerState<QuickAssistantHost>
   }
 
   Future<void> _bootstrap() async {
-    await _syncBubble();
-    if (!mounted) {
-      return;
+    final platform = _platform;
+    if (platform != null && platform.isSupported) {
+      // Consume a cold-start quick request before LockGate can prompt.
+      try {
+        await _consumeQuickVoiceIfPending();
+      } catch (_) {
+        // Even if the platform channel fails, the lock gate must initialize.
+      }
+      if (!mounted) {
+        return;
+      }
+      ref.read(quickAssistantProvider.notifier).markInitialized();
+      await _syncBubble();
+    } else if (mounted) {
+      ref.read(quickAssistantProvider.notifier).markInitialized();
     }
-    await _consumeQuickVoiceIfPending();
   }
 
   Future<void> _syncBubble() async {
@@ -92,7 +102,10 @@ class _QuickAssistantHostState extends ConsumerState<QuickAssistantHost>
   Future<void> _onPlatformEvent(FloatingAssistantEvent event) async {
     switch (event) {
       case FloatingAssistantEvent.quickVoiceRequested:
-        await _consumeQuickVoiceIfPending();
+        // Activate immediately without waiting for another platform round-trip
+        // so the lock gate cannot race the incoming quick request.
+        await _activateQuickAssistant();
+        await _platform?.consumePendingQuickVoice();
         break;
       case FloatingAssistantEvent.quickVoiceBackPressed:
         await _dismissQuickAssistant();
@@ -137,8 +150,7 @@ class _QuickAssistantHostState extends ConsumerState<QuickAssistantHost>
       return;
     }
     if (state == AppLifecycleState.paused &&
-        ref.read(quickAssistantProvider).active &&
-        ref.read(appLockProvider).status != LockStatus.unlocking) {
+        ref.read(quickAssistantProvider).active) {
       unawaited(_dismissQuickAssistant());
     }
   }

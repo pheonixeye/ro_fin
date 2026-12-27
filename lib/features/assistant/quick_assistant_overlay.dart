@@ -1,11 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' hide LockState;
 
 import '../../core/ai/offline_voice_service.dart';
-import '../../core/providers/app_providers.dart';
-import '../../core/security/auth_service.dart';
 import '../../core/utils/l10n.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'assistant_controller.dart';
@@ -33,37 +29,14 @@ class QuickAssistantOverlay extends ConsumerStatefulWidget {
 }
 
 class _QuickAssistantOverlayState extends ConsumerState<QuickAssistantOverlay> {
-  bool _unlockRequested = false;
-
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _startFlow());
-  }
-
-  Future<void> _startFlow() async {
-    if (!mounted) {
-      return;
-    }
-    final settings = ref.read(settingsProvider);
-    final lock = ref.read(appLockProvider);
-    if (settings.lockEnabled && lock.status != LockStatus.unlocked) {
-      if (!_unlockRequested && lock.status == LockStatus.locked) {
-        _unlockRequested = true;
-        unawaited(ref.read(appLockProvider.notifier).unlock());
-      }
-      return;
-    }
-    await _startVoice();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startVoice());
   }
 
   Future<void> _startVoice() async {
     if (!mounted) {
-      return;
-    }
-    final settings = ref.read(settingsProvider);
-    final lock = ref.read(appLockProvider);
-    if (settings.lockEnabled && lock.status != LockStatus.unlocked) {
       return;
     }
     final config = ref.read(assistantConfigProvider);
@@ -95,21 +68,10 @@ class _QuickAssistantOverlayState extends ConsumerState<QuickAssistantOverlay> {
     final theme = Theme.of(context);
     final state = ref.watch(assistantProvider);
     final config = ref.watch(assistantConfigProvider);
-    final settings = ref.watch(settingsProvider);
-    final lock = ref.watch(appLockProvider);
-
-    ref.listen<LockState>(appLockProvider, (previous, next) {
-      if (next.status == LockStatus.unlocked &&
-          previous?.status != LockStatus.unlocked) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _startVoice());
-      }
-    });
 
     final allMessages = state.messages;
     final start = widget.startMessageIndex.clamp(0, allMessages.length);
     final quickMessages = allMessages.sublist(start);
-    final lockRequired =
-        settings.lockEnabled && lock.status != LockStatus.unlocked;
     final hasModel = config.hasConfiguredSttFiles;
 
     return QuickAssistantScope(
@@ -212,8 +174,6 @@ class _QuickAssistantOverlayState extends ConsumerState<QuickAssistantOverlay> {
                                     theme,
                                     state: state,
                                     hasModel: hasModel,
-                                    lock: lock,
-                                    lockRequired: lockRequired,
                                     hasMessages: quickMessages.isNotEmpty,
                                   ),
                                   if (state.lastError != null) ...<Widget>[
@@ -281,8 +241,6 @@ class _QuickAssistantOverlayState extends ConsumerState<QuickAssistantOverlay> {
     ThemeData theme, {
     required AssistantState state,
     required bool hasModel,
-    required LockState lock,
-    required bool lockRequired,
     required bool hasMessages,
   }) {
     if (!hasModel) {
@@ -290,67 +248,6 @@ class _QuickAssistantOverlayState extends ConsumerState<QuickAssistantOverlay> {
         icon: Icons.mic_off_outlined,
         text: l10n.quickAssistantNeedModel,
         color: theme.colorScheme.onSurfaceVariant,
-      );
-    }
-
-    if (lockRequired) {
-      final isUnlocking = lock.status == LockStatus.unlocking;
-      final errorText = switch (lock.failure) {
-        AuthOutcome.unavailable => l10n.lockUnavailable,
-        AuthOutcome.lockedOut || AuthOutcome.failed => l10n.lockError,
-        _ => null,
-      };
-      return Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: theme.colorScheme.outlineVariant),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Icon(
-                  Icons.lock_outline_rounded,
-                  color: theme.colorScheme.primary,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    l10n.quickAssistantLocked,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ),
-              ],
-            ),
-            if (errorText != null) ...<Widget>[
-              const SizedBox(height: 8),
-              Text(
-                errorText,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              key: const ValueKey('quick-assistant-unlock'),
-              onPressed: isUnlocking
-                  ? null
-                  : () => ref.read(appLockProvider.notifier).unlock(),
-              icon: isUnlocking
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.fingerprint),
-              label: Text(isUnlocking ? l10n.unlocking : l10n.unlock),
-            ),
-          ],
-        ),
       );
     }
 

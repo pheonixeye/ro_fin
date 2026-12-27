@@ -5,6 +5,7 @@ import 'core/models/enums.dart';
 import 'core/providers/app_providers.dart';
 import 'core/security/secure_screen_service.dart';
 import 'core/theme/app_theme.dart';
+import 'features/assistant/quick_assistant_controller.dart';
 import 'features/assistant/quick_assistant_host.dart';
 import 'features/lock/lock_screen.dart';
 import 'l10n/generated/app_localizations.dart';
@@ -33,7 +34,7 @@ class RofinApp extends ConsumerWidget {
 
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
-      title: 'Rofin',
+      onGenerateTitle: (context) => AppLocalizations.of(context).appName,
       locale: Locale(settings.locale),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
@@ -66,6 +67,7 @@ class LockGate extends ConsumerStatefulWidget {
 class _LockGateState extends ConsumerState<LockGate>
     with WidgetsBindingObserver {
   DateTime? _pausedAt;
+  bool _autoUnlockRequested = false;
 
   @override
   void initState() {
@@ -78,11 +80,29 @@ class _LockGateState extends ConsumerState<LockGate>
       SecureScreenService.apply(
         enabled: ref.read(settingsProvider).hideInRecents,
       );
-      final lock = ref.read(appLockProvider);
-      if (lock.status == LockStatus.locked) {
-        ref.read(appLockProvider.notifier).unlock();
-      }
+      _tryAutoUnlock();
     });
+  }
+
+  void _tryAutoUnlock() {
+    if (!mounted || _autoUnlockRequested) {
+      return;
+    }
+    final quick = ref.read(quickAssistantProvider);
+    if (!quick.initialized) {
+      return;
+    }
+    // A quick-assistant launch (floating bubble) is a trusted local surface;
+    // it skips the full-app lock and does not trigger a biometric prompt.
+    if (quick.active) {
+      _autoUnlockRequested = true;
+      return;
+    }
+    final lock = ref.read(appLockProvider);
+    if (lock.status == LockStatus.locked) {
+      _autoUnlockRequested = true;
+      ref.read(appLockProvider.notifier).unlock();
+    }
   }
 
   @override
@@ -95,6 +115,10 @@ class _LockGateState extends ConsumerState<LockGate>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final settings = ref.read(settingsProvider);
     if (!settings.onboardingComplete || !settings.lockEnabled) {
+      return;
+    }
+    final quick = ref.read(quickAssistantProvider);
+    if (!quick.initialized || quick.active) {
       return;
     }
 
@@ -131,14 +155,43 @@ class _LockGateState extends ConsumerState<LockGate>
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final lock = ref.watch(appLockProvider);
+    final quick = ref.watch(quickAssistantProvider);
+    ref.listen<QuickAssistantSession>(quickAssistantProvider, (previous, next) {
+      if (next.initialized && !(previous?.initialized ?? false)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _tryAutoUnlock());
+      }
+    });
+    // Wait for the quick-assistant host to consume any cold-start quick
+    // request before mounting the lock screen. Mounting LockScreen earlier
+    // would immediately trigger a biometric/PIN prompt even for a bubble tap.
+    if (settings.onboardingComplete &&
+        settings.lockEnabled &&
+        !quick.initialized &&
+        lock.status != LockStatus.unlocked) {
+      return const _LockGateCover();
+    }
     final shouldShowLock =
         settings.onboardingComplete &&
         settings.lockEnabled &&
+        quick.initialized &&
+        !quick.active &&
         lock.status != LockStatus.unlocked;
 
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[widget.child, if (shouldShowLock) const LockScreen()],
+    );
+  }
+}
+
+class _LockGateCover extends StatelessWidget {
+  const _LockGateCover();
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: const Center(child: CircularProgressIndicator()),
     );
   }
 }

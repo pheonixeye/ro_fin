@@ -146,6 +146,7 @@ class MainActivity : FlutterFragmentActivity() {
                         } else {
                             startService(intent)
                         }
+                        FloatingAssistantService.setEnabledPreference(this, true)
                         result.success(true)
                     } catch (_: Exception) {
                         result.success(false)
@@ -153,6 +154,7 @@ class MainActivity : FlutterFragmentActivity() {
                 }
 
                 "stopFloatingBubble" -> {
+                    FloatingAssistantService.setEnabledPreference(this, false)
                     stopService(Intent(this, FloatingAssistantService::class.java))
                     result.success(true)
                 }

@@ -21,6 +21,7 @@ class QuickAssistantSession {
   const QuickAssistantSession({
     this.id = 0,
     this.active = false,
+    this.initialized = false,
     this.startMessageIndex = 0,
   });
 
@@ -29,6 +30,10 @@ class QuickAssistantSession {
   final int id;
 
   final bool active;
+
+  /// True after the host has checked native launch intent at startup so
+  /// LockGate knows whether quick mode is taking over.
+  final bool initialized;
 
   /// Messages already present in the shared assistant before this quick
   /// session started; the quick panel only shows messages from this index on.
@@ -39,11 +44,21 @@ class QuickAssistantController extends Notifier<QuickAssistantSession> {
   @override
   QuickAssistantSession build() => const QuickAssistantSession();
 
+  void markInitialized() {
+    state = QuickAssistantSession(
+      id: state.id,
+      active: state.active,
+      initialized: true,
+      startMessageIndex: state.startMessageIndex,
+    );
+  }
+
   void activate() {
     final startIndex = ref.read(assistantProvider).messages.length;
     state = QuickAssistantSession(
       id: state.id + 1,
       active: true,
+      initialized: state.initialized,
       startMessageIndex: startIndex,
     );
   }
@@ -54,6 +69,7 @@ class QuickAssistantController extends Notifier<QuickAssistantSession> {
     }
     state = QuickAssistantSession(
       id: state.id,
+      initialized: state.initialized,
       startMessageIndex: state.startMessageIndex,
     );
   }
