@@ -397,6 +397,7 @@ class AssistantMessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     if (message.isUser) {
       return Align(
@@ -434,6 +435,31 @@ class AssistantMessageBubble extends StatelessWidget {
             child: Text(message.text, style: theme.textTheme.bodyMedium),
           ),
         ),
+        if (message.result != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(
+                  message.result!.command.engineSource == 'local_llm'
+                      ? Icons.auto_awesome
+                      : Icons.memory,
+                  size: 12,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  message.result!.command.engineSource == 'local_llm'
+                      ? l10n.assistantEngineLocalLlm
+                      : l10n.assistantEngineBuiltInNlu,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (payload != null) ...<Widget>[
           const SizedBox(height: 8),
           switch (payload) {

@@ -9,14 +9,12 @@ import 'runtime_platform.dart';
 
 /// Compile-time switch for the Phase 1 local-LLM spike.
 ///
-/// The runtime stays out of the default path unless the app is built with:
-///
-/// ```sh
-/// flutter run --dart-define=ROFIN_ENABLE_LLM_RUNTIME=true
-/// ```
+/// The runtime is available by default when a local GGUF model is attached
+/// and hybrid mode is selected. It can be disabled at build time with
+/// `--dart-define=ROFIN_ENABLE_LLM_RUNTIME=false`.
 const bool kEnableFllamaRuntime = bool.fromEnvironment(
   'ROFIN_ENABLE_LLM_RUNTIME',
-  defaultValue: false,
+  defaultValue: true,
 );
 
 /// JSON schema for the bilingual assistant command.
@@ -103,7 +101,17 @@ const String kRofinCommandJsonSchema = r'''
     "endDateKey": {
       "anyOf": [{"type": "string"}, {"type": "null"}]
     },
-    "latestOnly": {"type": "boolean"}
+    "latestOnly": {"type": "boolean"},
+    "comparePreviousPeriod": {"type": "boolean"},
+    "compareSpaces": {"type": "boolean"},
+    "comparisonStartDateKey": {
+      "anyOf": [{"type": "string"}, {"type": "null"}]
+    },
+    "comparisonEndDateKey": {
+      "anyOf": [{"type": "string"}, {"type": "null"}]
+    },
+    "includeComparison": {"type": "boolean"},
+    "includeBudgets": {"type": "boolean"}
   }
 }
 ''';

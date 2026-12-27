@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rofin/app.dart';
 import 'package:rofin/core/ai/ai_models.dart';
 import 'package:rofin/core/ai/assistant_settings.dart';
 import 'package:rofin/core/ai/offline_voice_service.dart';
@@ -13,14 +14,19 @@ import 'package:rofin/core/database/app_database.dart';
 import 'package:rofin/core/database/hive_list_repository.dart';
 import 'package:rofin/core/database/seed_service.dart';
 import 'package:rofin/core/models/app_settings.dart';
+import 'package:rofin/core/models/enums.dart';
 import 'package:rofin/core/models/txn.dart';
 import 'package:rofin/core/providers/app_providers.dart';
+import 'package:rofin/core/security/auth_service.dart';
 import 'package:rofin/core/services/external_link_service.dart';
 import 'package:rofin/core/services/floating_assistant_service.dart';
 import 'package:rofin/core/theme/app_theme.dart';
+import 'package:rofin/core/utils/date_utils.dart';
 import 'package:rofin/features/assistant/assistant_controller.dart';
 import 'package:rofin/features/assistant/assistant_screen.dart';
 import 'package:rofin/features/assistant/quick_assistant_host.dart';
+import 'package:rofin/features/lock/lock_screen.dart';
+import 'package:rofin/features/reports/reports_screen.dart';
 import 'package:rofin/l10n/generated/app_localizations.dart';
 
 class _FakeVoiceBackend implements VoiceSttBackend {
@@ -231,6 +237,19 @@ class _FakeFloatingAssistantPlatform implements FloatingAssistantPlatform {
   }
 }
 
+class _FakeAuthService extends AuthService {
+  int calls = 0;
+
+  @override
+  bool get isPreviewBypass => false;
+
+  @override
+  Future<AuthOutcome> authenticate(String reason) async {
+    calls++;
+    return AuthOutcome.success;
+  }
+}
+
 void main() {
   late Directory tempDir;
   late AppDatabase db;
@@ -271,7 +290,11 @@ void main() {
     AssistantConfigRepository? configRepository,
     FloatingAssistantPlatform? floatingPlatform,
     ExternalLinkOpener? linkOpener,
+    AuthService? authService,
     bool withQuickHost = false,
+    bool withLockGate = false,
+    Locale locale = const Locale('en'),
+    Widget? home,
   }) {
     return ProviderScope(
       overrides: [
@@ -282,6 +305,8 @@ void main() {
           externalLinkOpenerProvider.overrideWithValue(linkOpener),
         if (floatingPlatform != null)
           floatingAssistantPlatformProvider.overrideWithValue(floatingPlatform),
+        if (authService != null)
+          authServiceProvider.overrideWithValue(authService),
         if (configRepository != null)
           assistantConfigRepositoryProvider.overrideWithValue(configRepository),
         if (configOverride != null && configRepository == null)
@@ -290,19 +315,27 @@ void main() {
           ),
       ],
       child: MaterialApp(
-        locale: const Locale('en'),
+        locale: locale,
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
           AppLocalizations.delegate,
           ...GlobalMaterialLocalizations.delegates,
         ],
-        theme: AppTheme.light('en'),
-        darkTheme: AppTheme.dark('en'),
-        builder: withQuickHost
-            ? (context, child) =>
-                  QuickAssistantHost(child: child ?? const SizedBox.shrink())
+        theme: AppTheme.light(locale.languageCode),
+        darkTheme: AppTheme.dark(locale.languageCode),
+        builder: withQuickHost || withLockGate
+            ? (context, child) {
+                Widget content = child ?? const SizedBox.shrink();
+                if (withLockGate) {
+                  content = LockGate(child: content);
+                }
+                if (withQuickHost) {
+                  content = QuickAssistantHost(child: content);
+                }
+                return content;
+              }
             : null,
-        home: const AssistantScreen(),
+        home: home ?? const AssistantScreen(),
       ),
     );
   }
@@ -684,7 +717,7 @@ void main() {
       );
       expect(
         find.text(
-          'Set up a voice model in Rofin settings before using the quick assistant.',
+          'Set up a voice model in Fahim Afandi settings before using the quick assistant.',
         ),
         findsOneWidget,
       );
@@ -697,4 +730,128 @@ void main() {
       expect(find.byKey(const ValueKey('quick-assistant-panel')), findsNothing);
     },
   );
+
+  testWidgets('cold quick-assistant launch skips the app lock prompt', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(
+      () => db.settingsBox.put(
+        'app',
+        const AppSettings(
+          locale: 'en',
+          onboardingComplete: true,
+          lockEnabled: true,
+        ).toMap(),
+      ),
+    );
+    final auth = _FakeAuthService();
+    final voice = _FakeVoiceBackend('Spent 15 on coffee from cash');
+    final platform = _FakeFloatingAssistantPlatform(permissionGranted: true)
+      ..pendingQuickVoice = true;
+    await tester.pumpWidget(
+      buildApp(
+        voiceBackend: voice,
+        configOverride: whisperConfig(),
+        floatingPlatform: platform,
+        authService: auth,
+        withQuickHost: true,
+        withLockGate: true,
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(auth.calls, 0);
+    expect(find.byType(LockScreen), findsNothing);
+    expect(find.byKey(const ValueKey('quick-assistant-panel')), findsOneWidget);
+    expect(voice.started, isTrue);
+  });
+
+  testWidgets('normal app launch still requests device unlock', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(
+      () => db.settingsBox.put(
+        'app',
+        const AppSettings(
+          locale: 'en',
+          onboardingComplete: true,
+          lockEnabled: true,
+        ).toMap(),
+      ),
+    );
+    final auth = _FakeAuthService();
+    final platform = _FakeFloatingAssistantPlatform(permissionGranted: true);
+    await tester.pumpWidget(
+      buildApp(
+        voiceBackend: _FakeVoiceBackend(''),
+        configOverride: whisperConfig(),
+        floatingPlatform: platform,
+        authService: auth,
+        withQuickHost: true,
+        withLockGate: true,
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(auth.calls, 1);
+    expect(find.byType(LockScreen), findsNothing);
+    expect(find.byKey(const ValueKey('quick-assistant-panel')), findsNothing);
+  });
+
+  testWidgets('reports screen fits narrow Arabic and English layouts', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final now = DateTime.now();
+    final key = monthKey(now);
+    await txns.put(
+      Txn(
+        id: 'report_expense',
+        type: TxnType.expense,
+        amountMinor: 123456700,
+        dateKey: '$key-05',
+        accountId: 'account_cash',
+        spaceId: 'space_personal',
+        categoryId: 'cat_dining',
+        note: 'Big report test expense',
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await txns.put(
+      Txn(
+        id: 'report_income',
+        type: TxnType.income,
+        amountMinor: 987654300,
+        dateKey: '$key-03',
+        accountId: 'account_bank',
+        spaceId: 'space_business',
+        categoryId: 'cat_sales',
+        note: '',
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+
+    for (final locale in const <Locale>[Locale('en'), Locale('ar')]) {
+      await tester.pumpWidget(
+        buildApp(
+          voiceBackend: _FakeVoiceBackend(''),
+          locale: locale,
+          home: const ReportsScreen(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull);
+    }
+  });
 }

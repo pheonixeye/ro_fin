@@ -1,11 +1,14 @@
-# Rofin AI — completion plan
+# Fahim Afandi (Rofin) AI — completion plan
 
-- Updated: 2026-12-08
+- Updated: 2026-12-27
 - Scope: finish the offline assistant and voice feature without cloud calls,
   accounts, or network dependencies.
-- Current state: text commands, deterministic NLU, read-only queries, write
-  preview/confirm/undo, optional offline STT, and a gated local-LLM spike are
-  implemented. Accuracy, lifecycle, device validation, and packaging remain.
+- Current state: text commands, deterministic NLU with flexible periods/
+  comparisons/report filters, write preview/confirm/undo, offline STT, floating
+  quick assistant (auth-free, reboot-restored), and the local-LLM runtime
+  (enabled by default when a GGUF model is attached) are implemented.
+  Model-accuracy evaluation, the Phase 2 lifecycle gates, and physical-device
+  re-validation remain.
 
 ## 1. Goal and non-goals
 
@@ -28,13 +31,14 @@ Non-goals:
 | --- | --- | --- |
 | Text assistant | Add/remove/aggregate/report/help | `bilingual_parser.dart`, `built_in_nlu_engine.dart`, `financial_query_executor.dart` |
 | Write safety | Preview card, confirm, undo, edit in form | `assistant_controller.dart`, `assistant_cards.dart` |
-| Read-only queries | Sum/count/avg/min/max/net/balance/compare/list | `financial_query_executor.dart` |
-| Voice capture | 16 kHz PCM via `record` | `offline_voice_service.dart` |
-| Offline STT | `sherpa_onnx` worker isolate; Whisper / SenseVoice / Paraformer | `offline_voice_service.dart` |
+| Read-only queries | Sum/count/avg/min/max/net/balance/compare/list; explicit dates, months, years, quarters, last N periods, since/until, arbitrary-period comparisons, report filters/toggles | `bilingual_parser.dart`, `financial_query_executor.dart` |
+| Voice capture | 16 kHz PCM via `record` on Android `voiceRecognition` source, raw PCM (no AGC/NS/AEC), quiet-sample normalization | `offline_voice_service.dart` |
+| Offline STT | `sherpa_onnx` worker isolate; Whisper / SenseVoice / Paraformer; Whisper Small recommended for Arabic | `offline_voice_service.dart`, `model_catalog.dart` |
 | Model import | Copy to app documents; curated download-page links open in the system browser; no `INTERNET` permission | `local_model_manager.dart`, `model_catalog.dart`, `external_link_service.dart` |
-| Optional LLM | `fllama_cpp` 1.4.0, JSON schema, metrics, compile-time flag | `lib/core/ai/llm/` |
-| Floating assistant | Android overlay bubble + translucent quick panel; toggle in settings; lock respected; writes still confirmed | `FloatingAssistantService.kt`, `quick_assistant_host.dart`, `quick_assistant_overlay.dart` |
-| Tests | NLU, executor, schema, assistant widget flow, smoke test, floating quick flow | `test/`, `integration_test/` |
+| Optional LLM | `fllama_cpp` 1.4.0, schema-constrained JSON, JSON salvage + deterministic date/filter merge, truthful status/last metrics, engine-source badge; enabled by default when model attached | `lib/core/ai/llm/`, `local_llm_adapter.dart`, `assistant_settings_sheet.dart`, `assistant_screen.dart` |
+| Floating assistant | Android overlay bubble + translucent quick panel; toggle in settings; skips app lock prompt; natively persisted and restored on boot/app update; writes still confirmed | `FloatingAssistantService.kt`, `FloatingAssistantBootReceiver.kt`, `MainActivity.kt`, `quick_assistant_host.dart`, `quick_assistant_overlay.dart` |
+| Reports UI | Aggregate/report cards wrap on narrow screens; previous-period values/labels; report screen chart/category rows responsive | `assistant_cards.dart`, `reports_screen.dart` |
+| Tests | 98 passed, 1 skipped (opt-in LLM smoke without model), 2026-12-27: NLU, executor, schema, flexible queries, quick auth/boot-adjacent UI flows, narrow layouts | `test/` |
 
 Important: the default engine is deterministic NLU. The local LLM is an
 optional escalation path, not the product's only parser.
@@ -43,12 +47,20 @@ optional escalation path, not the product's only parser.
 
 - **Offline only.** No `INTERNET` permission; only `RECORD_AUDIO` is added for
   voice, plus `SYSTEM_ALERT_WINDOW` / `FOREGROUND_SERVICE` /
-  `FOREGROUND_SERVICE_SPECIAL_USE` for the optional Android floating assistant
-  bubble.
-- **Deterministic first.** The built-in NLU handles known commands; the LLM is
-  consulted only for unknown commands or low-confidence adds.
+  `FOREGROUND_SERVICE_SPECIAL_USE` / `RECEIVE_BOOT_COMPLETED` for the optional
+  Android floating assistant bubble and its reboot restore.
+- **Deterministic first, hybrid for flexibility.** The built-in NLU handles
+  known commands and deterministic dates/filters; the local LLM is consulted
+  for unknown commands, low-confidence adds, queries, and reports. Valid LLM
+  query/report results are merged with deterministic dates/filters.
 - **Validated LLM output.** JSON-schema-constrained output is re-parsed by
-  `LocalLlmSchema`; invalid output falls back to NLU.
+  `LocalLlmSchema`; prose wrappers, trailing commas, tolerant dates, and
+  unusable optional filters are salvaged where safe, and unusable output falls
+  back to NLU.
+- **Quick assistant is auth-free by user request.** The floating quick panel
+  skips the separate app-lock prompt (device itself must already be unlocked)
+  and restores after boot through a native boot receiver; opening/using the
+  full app still requires the app lock.
 - **Mandatory confirmation.** LLM or NLU output can only create a draft; the
   user confirms before a transaction is written.
 - **STT in a worker isolate.** Recognition never blocks the UI isolate.
@@ -59,9 +71,35 @@ optional escalation path, not the product's only parser.
   accuracy and memory gates pass.
 - **Download links stay external.** The app embeds a curated catalog of model
   download pages; tapping one hands the HTTPS URL to the system browser via an
-  external-app intent. Rofin keeps no `INTERNET` permission and imports the
+  external-app intent. Fahim Afandi keeps no `INTERNET` permission and imports the
   downloaded file(s) through the system picker into app-private storage. Models:
   Whisper tiny/base/small, SenseVoice int8, LFM2.5-350M Q4_0, Qwen3-0.6B Q4_K_M.
+
+### Progress snapshot (2026-12-27)
+
+Done and covered by analyzer/tests/release build:
+
+- Phase 1.5 compact grounded prompt, bilingual few-shot examples, strict IDs,
+  note preservation, parsed-date prompt guidance.
+- Voice capture switched to Android `voiceRecognition` raw PCM with
+  quiet-sample normalization; Whisper Small marked recommended with an
+  explicit language hint.
+- Flexibly expanded query/date/comparison/report support and responsive
+  aggregate/report cards with previous-period display.
+- Local LLM enabled by default when a `.gguf` model is attached; truthful
+  settings status + last-run metrics + per-reply engine-source badge; hybrid
+  query/report escalation with deterministic period/filter merge and JSON
+  salvage.
+- Floating quick assistant skips app-lock prompt on cold and hot launches;
+  native `SharedPreferences` persistence + boot/app-update receiver restore.
+
+Still pending:
+
+- Fresh opt-in LLM smoke test with an actual GGUF model and physical-device
+  re-validation of the 2026-12-27 changes (Redmi 9C / Android 10).
+- Phase 2 `LocalLlmManager`, RAM/ABI/storage capability gate, STT worker
+  release/idle handling, and measured LLM latency/RSS.
+- Phase 3 golden evaluation set and Phase 4 distribution/signing decisions.
 
 ## 4. Completion phases
 
@@ -148,9 +186,11 @@ Tasks:
 - Decide distribution: bundle the selected model, import it, or ship an
   optional asset pack. For a personal sideload APK, bundling is acceptable once
   the model passes the gates.
-- Release build verified 2026-12-08: arm64 APK 70.2 MB (fat 185.8 MB),
-  arm64-only split, no `INTERNET` permission, 16 KB ZIP and ELF alignment
-  pass. Rebuild after the model decision and verify the final size.
+- Release build verified 2026-12-27: split APKs 71.5 MB (arm64-v8a), 50.8 MB
+  (armeabi-v7a), 71.5 MB (x86_64); manifest has no `INTERNET` permission and
+  declares `RECEIVE_BOOT_COMPLETED` for the optional quick assistant; 16 KB ZIP
+  and arm64 ELF alignment pass. Rebuild after the model decision and verify
+  the final size.
 - Document storage use (model plus working copy) and provide a clear delete
   path.
 - Add onboarding/setup copy for voice and hybrid mode.
@@ -190,27 +230,28 @@ Tasks:
 
 ## 6. Immediate next step
 
-**Start with Phase 1.5, not Phase 2 or model bundling.** The current LLM
-answers are structurally valid but semantically wrong; adding lifecycle code
-around an inaccurate prompt would hide the real blocker.
+The prompt/parser and flexible-query work is implemented; the next blocker is
+model-assisted verification, then the Phase 2 lifecycle gates.
 
 Concrete sequence:
 
-1. Update `LocalLlmSchema.buildSystemPrompt` with a compact catalog and
-   few-shot examples.
-2. Tighten `LocalLlmSchema.parseJsonResponse` to reject IDs not present in the
-   context and to preserve notes.
-3. Run:
+1. Run `fvm flutter analyze` and `fvm flutter test` (currently 98 passed,
+   1 skipped).
+2. Attach LFM2.5-350M Q4_0 or Qwen3-0.6B Q4_K_M and run the opt-in smoke test:
 
    ```sh
    LD_LIBRARY_PATH=build/native_assets/linux \
    fvm flutter test test/llm_runtime_smoke_test.dart \
-     --dart-define=ROFIN_LLM_MODEL_PATH=/path/to/LFM2.5-350M-Q4_0.gguf
+     --dart-define=ROFIN_LLM_MODEL_PATH=/path/to/model.gguf
    ```
 
-4. Record the new prompt tokens, TTFT, tokens/second, and RSS.
-5. Run the arm64 3 GB device spike.
-6. Only then implement `LocalLlmManager`, the capability gate, and STT worker
+3. Record prompt tokens, TTFT, tokens/second, RSS, and check `received 5000
+   salary today` plus the Arabic/English golden prompts.
+4. Install the armeabi-v7a/arm64 release on the Redmi 9C and re-validate:
+   auth-free cold quick panel, boot restore, `voiceRecognition` capture with
+   Whisper Base/Small, report layouts at 720x1600, and truthful LLM status/
+   metrics when no model, unsupported, ready, and after a run.
+5. Only then implement `LocalLlmManager`, the capability gate, and STT worker
    release.
 
 ## 7. Open decisions
@@ -219,9 +260,9 @@ Concrete sequence:
 | --- | --- | --- |
 | Model distribution | Bundle / import / asset pack | Decide after Phase 3; import is fine for development |
 | LLM license | LFM Open License v1.0 / Apache-2.0 Qwen3 | Prefer Apache-2.0 unless LFM accuracy is clearly better |
-| STT model | Whisper base int8 / small int8 / tiny | Benchmark base vs small; tiny is likely too weak |
+| STT model | Whisper small int8 / base int8 / tiny | Whisper Small recommended for Arabic accuracy; use Base only for low memory and confirm with the golden set |
 | LLM model | LFM2.5-350M / Qwen3-0.6B | Golden-set results and 3 GB memory decide |
-| Hybrid default | Off / on when ready | Keep off until the capability gate is truthful |
+| Hybrid default | Off / on when ready | Runtime is enabled by default when a model is attached + Hybrid selected; keep status truthful until the capability gate lands |
 | Conversation history | Memory only / persisted | Keep memory only for v1 |
 
 ## 8. Definition of done

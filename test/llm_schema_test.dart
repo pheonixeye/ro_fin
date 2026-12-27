@@ -357,11 +357,25 @@ void main() {
       expect((parsed! as AiAggregateCommand).filter.noteQuery, isNull);
     });
 
-    test('rejects a reversed date range', () {
+    test('salvages a reversed query date range but rejects it on writes', () {
+      final aggregate = _parse(
+        _commandJson(<String, Object?>{
+          'intent': 'aggregate',
+          'amount': null,
+          'spaceId': 'all',
+          'startDateKey': '2026-12-01',
+          'endDateKey': '2026-11-01',
+        }),
+      );
+      expect(aggregate, isA<AiAggregateCommand>());
+      final agg = aggregate! as AiAggregateCommand;
+      expect(agg.filter.dateRange?.startDateKey, '2026-11-01');
+      expect(agg.filter.dateRange?.endDateKey, '2026-12-01');
+
       expect(
         _parse(
           _commandJson(<String, Object?>{
-            'intent': 'aggregate',
+            'intent': 'remove',
             'amount': null,
             'spaceId': 'all',
             'startDateKey': '2026-12-01',

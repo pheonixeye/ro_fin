@@ -51,14 +51,14 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
       return _parseReport(trimmed, normalized, context);
     }
 
-    if (_isAggregateIntent(normalized)) {
-      return _parseAggregate(trimmed, normalized, context);
-    }
-
     final amount = BilingualParser.extractAmount(
       trimmed,
       currencyCode: context.currencyCode,
     );
+    if (_isAggregateIntent(normalized) ||
+        (amount == null && _looksLikeBareAggregateQuery(normalized))) {
+      return _parseAggregate(trimmed, normalized, context);
+    }
     if (_isAddIntent(normalized) || amount != null) {
       return _parseAdd(trimmed, normalized, context, amount);
     }
@@ -143,6 +143,7 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
       'comparison',
       'vs',
       'show me',
+      'show',
       'list',
       'find',
       'search',
@@ -173,6 +174,34 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
       return true;
     }
     return normalized.endsWith('?') || normalized.endsWith('؟');
+  }
+
+  bool _looksLikeBareAggregateQuery(String normalized) {
+    return _matchesAnyPhrase(normalized, const <String>[
+      'expense',
+      'expenses',
+      'spending',
+      'income',
+      'earnings',
+      'revenue',
+      'sales',
+      'transaction',
+      'transactions',
+      'balance',
+      'balances',
+      'مصروف',
+      'مصروفات',
+      'مصاريف',
+      'دخل',
+      'ايراد',
+      'ايرادات',
+      'مبيعات',
+      'معامله',
+      'معاملات',
+      'رصيد',
+      'ارصده',
+      'حركه',
+    ]);
   }
 
   bool _isAddIntent(String normalized) {
@@ -410,30 +439,41 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
     final explicitAllSpaces = _mentionsAllSpaces(normalized);
     final explicitSpace = _resolveExplicitSpace(normalized, context.spaces);
 
-    final compareSpaces =
-        _matchesAnyPhrase(normalized, const <String>[
-          'personal vs business',
-          'business vs personal',
-          'compare spaces',
-          'compare personal',
-          'الشخصي والعمل',
-          'الشخصي مقابل العمل',
-          'قارن المساحات',
-          'بين الشخصي والعمل',
-        ]) ||
-        (metric == AiAggregateMetric.compare && explicitSpace == null);
-
-    final comparePrevious = _matchesAnyPhrase(normalized, const <String>[
-      'vs last month',
-      'compared to last month',
-      'month over month',
-      'مقارنه بالشهر الماضي',
-      'عن الشهر اللي فات',
+    final compareSpaces = _matchesAnyPhrase(normalized, const <String>[
+      'personal vs business',
+      'business vs personal',
+      'compare spaces',
+      'compare personal',
+      'between personal and business',
+      'personal and business',
+      'both spaces',
+      'الشخصي والعمل',
+      'الشخصي مقابل العمل',
+      'قارن المساحات',
+      'بين الشخصي والعمل',
+      'كل المساحات',
     ]);
+
+    final comparison = BilingualParser.extractComparisonRanges(
+      rawInput,
+      context.now,
+    );
+    final comparePrevious =
+        comparison != null ||
+        _matchesAnyPhrase(normalized, const <String>[
+          'vs last month',
+          'compared to last month',
+          'month over month',
+          'مقارنه بالشهر الماضي',
+          'عن الشهر اللي فات',
+          'مقارنه بالشهر السابق',
+        ]);
 
     final groupBy = _detectGroupBy(normalized);
 
-    final dateRange = BilingualParser.extractDateRange(rawInput, context.now);
+    final dateRange =
+        comparison?.current ??
+        BilingualParser.extractDateRange(rawInput, context.now);
     final effectiveRange =
         dateRange?.range ??
         (metric == AiAggregateMetric.balance
@@ -510,9 +550,7 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
       spaceId = context.activeSpaceId;
     }
 
-    final noteQuery =
-        metric == AiAggregateMetric.list ||
-            (category == null && account == null)
+    final noteQuery = metric == AiAggregateMetric.list
         ? _extractFilterKeyword(
             rawInput,
             dateMatched: dateRange?.matchedText,
@@ -527,6 +565,7 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
       groupBy: groupBy,
       comparePreviousPeriod: comparePrevious,
       compareSpaces: compareSpaces,
+      comparisonDateRange: comparison?.previous?.range,
       filter: AiTransactionFilter(
         type: type,
         spaceId: spaceId,
@@ -551,23 +590,77 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
       'personal vs business',
       'business vs personal',
       'both spaces',
+      'personal and business',
       'الشخصي والعمل',
       'بين الشخصي والعمل',
+      'كل المساحات',
     ]);
 
-    final dateRange = BilingualParser.extractDateRange(rawInput, context.now);
+    final type = _detectFilterType(normalized);
+    final account = _resolveAccount(normalized, context.accounts);
+    final category = _resolveCategory(
+      normalized,
+      context.categories,
+      typeHint: type,
+      spaceHint: explicitSpace?.kind,
+    );
+
+    final comparison = BilingualParser.extractComparisonRanges(
+      rawInput,
+      context.now,
+    );
+    final dateRange =
+        comparison?.current ??
+        BilingualParser.extractDateRange(rawInput, context.now);
     final effectiveRange =
         dateRange?.range ?? BilingualParser.defaultMonthRange(context.now);
 
+    final includeComparison =
+        comparison != null ||
+        !_matchesAnyPhrase(normalized, const <String>[
+          'without comparison',
+          'no comparison',
+          'بدون مقارنه',
+          'بدون مقارنة',
+        ]);
+    final includeBudgets = !_matchesAnyPhrase(normalized, const <String>[
+      'without budgets',
+      'no budgets',
+      'no budget',
+      'بدون ميزانيات',
+      'بدون ميزانيه',
+      'بدون ميزانية',
+    ]);
+
+    String? categorySpaceId() {
+      if (category?.scope == CategoryScope.business) {
+        return context.spaces
+            .where((s) => s.kind == SpaceKind.business)
+            .firstOrNull
+            ?.id;
+      }
+      if (category?.scope == CategoryScope.personal) {
+        return context.spaces
+            .where((s) => s.kind == SpaceKind.personal)
+            .firstOrNull
+            ?.id;
+      }
+      return null;
+    }
+
     final spaceId = (compareSpaces || explicitAll)
         ? 'all'
-        : (explicitSpace?.id ?? context.activeSpaceId);
+        : (explicitSpace?.id ?? categorySpaceId() ?? context.activeSpaceId);
 
     return AiReportCommand(
       spaceId: spaceId,
       dateRange: effectiveRange,
-      includeComparison: true,
-      includeBudgets: true,
+      comparisonDateRange: comparison?.previous?.range,
+      accountId: account?.id,
+      categoryId: category?.id,
+      type: type,
+      includeComparison: includeComparison,
+      includeBudgets: includeBudgets,
       rawInput: rawInput,
       engineSource: id,
     );
@@ -744,11 +837,14 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
     if (_matchesAnyPhrase(normalized, const <String>[
           'list',
           'show me',
+          'show',
           'find',
           'search',
           'transactions',
+          'معاملات',
           'وريني',
           'اعرض',
+          'عرض',
           'اظهر',
           'ابحث',
           'قائمه',
@@ -1240,6 +1336,7 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
     'شيل',
     'وريني',
     'اعرض',
+    'عرض',
     'كم',
     'كام',
     'اجمالي',

@@ -9,6 +9,7 @@ import '../../core/ai/built_in_nlu_engine.dart';
 import '../../core/ai/financial_query_executor.dart';
 import '../../core/ai/local_ai_engine.dart';
 import '../../core/ai/llm/fllama_local_llm_runtime.dart';
+import '../../core/ai/llm/runtime_platform.dart';
 import '../../core/ai/local_llm_adapter.dart';
 import '../../core/ai/local_model_manager.dart';
 import '../../core/ai/offline_voice_service.dart';
@@ -142,18 +143,62 @@ final voiceSttBackendProvider = Provider<VoiceSttBackend>((ref) {
   return backend;
 });
 
+enum LocalLlmAvailability {
+  disabledByBuild,
+  unsupportedDevice,
+  noModel,
+  missingModel,
+  ready,
+}
+
+class LlmDiagnosticsController extends Notifier<LlmRuntimeMetrics?> {
+  @override
+  LlmRuntimeMetrics? build() => null;
+
+  void record(LlmRuntimeMetrics metrics) {
+    state = metrics;
+  }
+}
+
+final llmDiagnosticsProvider =
+    NotifierProvider<LlmDiagnosticsController, LlmRuntimeMetrics?>(
+      LlmDiagnosticsController.new,
+    );
+
 final localLlmRuntimeProvider = Provider<LocalLlmRuntime>((ref) {
   final modelPath = ref.watch(
     assistantConfigProvider.select((config) => config.localLlmModelPath),
   );
 
   if (kEnableFllamaRuntime && modelPath.isNotEmpty) {
-    final runtime = FllamaLocalLlmRuntime(modelPath: modelPath);
+    final runtime = FllamaLocalLlmRuntime(
+      modelPath: modelPath,
+      onMetrics: (metrics) {
+        ref.read(llmDiagnosticsProvider.notifier).record(metrics);
+      },
+    );
     ref.onDispose(runtime.dispose);
     return runtime;
   }
 
   return UnconfiguredLocalLlmRuntime(modelPath: modelPath);
+});
+
+final localLlmAvailabilityProvider = Provider<LocalLlmAvailability>((ref) {
+  if (!kEnableFllamaRuntime) {
+    return LocalLlmAvailability.disabledByBuild;
+  }
+  if (!isNativeLlmRuntimeSupported) {
+    return LocalLlmAvailability.unsupportedDevice;
+  }
+  final config = ref.watch(assistantConfigProvider);
+  if (config.localLlmModelPath.isEmpty) {
+    return LocalLlmAvailability.noModel;
+  }
+  if (!config.hasConfiguredLlmFile) {
+    return LocalLlmAvailability.missingModel;
+  }
+  return LocalLlmAvailability.ready;
 });
 
 final localAiEngineProvider = Provider<LocalAiEngine>((ref) {

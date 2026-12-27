@@ -227,6 +227,8 @@ class _AssistantSettingsSheetState
     final config = ref.watch(assistantConfigProvider);
     final notifier = ref.read(assistantConfigProvider.notifier);
     final floatingPlatform = ref.watch(floatingAssistantPlatformProvider);
+    final llmAvailability = ref.watch(localLlmAvailabilityProvider);
+    final llmMetrics = ref.watch(llmDiagnosticsProvider);
 
     return SheetScaffold(
       title: l10n.assistantSettingsTitle,
@@ -288,6 +290,50 @@ class _AssistantSettingsSheetState
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    switch (llmAvailability) {
+                      LocalLlmAvailability.ready =>
+                        l10n.assistantLlmStatusReady,
+                      LocalLlmAvailability.disabledByBuild =>
+                        l10n.assistantLlmStatusDisabledByBuild,
+                      LocalLlmAvailability.unsupportedDevice =>
+                        l10n.assistantLlmStatusUnsupported,
+                      LocalLlmAvailability.missingModel =>
+                        l10n.assistantLlmStatusMissing,
+                      LocalLlmAvailability.noModel =>
+                        l10n.assistantLlmNotAttached,
+                    },
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: llmAvailability == LocalLlmAvailability.ready
+                          ? AppColors.incomeFor(theme.brightness)
+                          : theme.colorScheme.error,
+                    ),
+                  ),
+                  if (llmMetrics != null &&
+                      config.hasConfiguredLlmFile) ...<Widget>[
+                    const SizedBox(height: 4),
+                    Text(
+                      llmMetrics.error != null
+                          ? l10n.assistantLlmLastError(llmMetrics.error!)
+                          : l10n.assistantLlmLastRun(
+                              '${llmMetrics.promptTokens ?? 0}',
+                              '${llmMetrics.completionTokens ?? 0}',
+                              llmMetrics.tokensPerSecond != null
+                                  ? llmMetrics.tokensPerSecond!.toStringAsFixed(
+                                      1,
+                                    )
+                                  : '—',
+                              llmMetrics.maxRssBytes != null
+                                  ? (llmMetrics.maxRssBytes! / (1024 * 1024))
+                                        .toStringAsFixed(0)
+                                  : '—',
+                            ),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   Row(
                     children: <Widget>[
@@ -392,6 +438,13 @@ class _AssistantSettingsSheetState
             ],
             selected: <String>{config.sttLanguage},
             onSelectionChanged: (sel) => notifier.setSttLanguage(sel.first),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            l10n.assistantSttAccuracyHint,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 14),
           _ModelDownloadBox(

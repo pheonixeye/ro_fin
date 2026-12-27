@@ -64,13 +64,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final spaceName = spaceId == 'all'
         ? l10n.allSpaces
         : spaces
-                .where((space) => space.id == spaceId)
-                .firstOrNull
-                ?.localizedName(locale) ??
-            l10n.allSpaces;
+                  .where((space) => space.id == spaceId)
+                  .firstOrNull
+                  ?.localizedName(locale) ??
+              l10n.allSpaces;
     final maxPoint = series.fold<int>(
       0,
-      (value, point) => math.max(value, math.max(point.incomeMinor, point.expenseMinor)),
+      (value, point) =>
+          math.max(value, math.max(point.incomeMinor, point.expenseMinor)),
     );
 
     return Scaffold(
@@ -121,9 +122,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   ),
                   IconButton(
                     tooltip: l10n.next,
-                    onPressed: () => setState(
-                      () => _monthKey = shiftMonthKey(_monthKey, 1),
-                    ),
+                    onPressed: () =>
+                        setState(() => _monthKey = shiftMonthKey(_monthKey, 1)),
                     icon: const Icon(Icons.chevron_right),
                   ),
                 ],
@@ -135,19 +135,15 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             Align(
               alignment: AlignmentDirectional.centerEnd,
               child: TextButton.icon(
-                onPressed: () => setState(
-                  () => _monthKey = monthKey(DateTime.now()),
-                ),
+                onPressed: () =>
+                    setState(() => _monthKey = monthKey(DateTime.now())),
                 icon: const Icon(Icons.today_outlined, size: 18),
                 label: Text(l10n.thisMonth),
               ),
             ),
           ],
           const SizedBox(height: 14),
-          _SummaryCard(
-            totals: totals,
-            currencyCode: settings.currencyCode,
-          ),
+          _SummaryCard(totals: totals, currencyCode: settings.currencyCode),
           const SizedBox(height: 18),
           Card(
             child: Padding(
@@ -155,19 +151,16 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Row(
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          l10n.last6Months,
-                          style: theme.textTheme.titleSmall,
-                        ),
-                      ),
+                      Text(l10n.last6Months, style: theme.textTheme.titleSmall),
                       _LegendDot(
                         color: AppColors.incomeFor(theme.brightness),
                         label: l10n.income,
                       ),
-                      const SizedBox(width: 10),
                       _LegendDot(
                         color: AppColors.expenseFor(theme.brightness),
                         label: l10n.expense,
@@ -193,15 +186,18 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                               alignment: BarChartAlignment.spaceEvenly,
                               groupsSpace: 12,
                               barGroups: <BarChartGroupData>[
-                                for (var index = 0;
-                                    index < series.length;
-                                    index++)
+                                for (
+                                  var index = 0;
+                                  index < series.length;
+                                  index++
+                                )
                                   BarChartGroupData(
                                     x: index,
                                     barsSpace: 4,
                                     barRods: <BarChartRodData>[
                                       BarChartRodData(
-                                        toY: series[index].incomeMinor.toDouble(),
+                                        toY: series[index].incomeMinor
+                                            .toDouble(),
                                         width: 8,
                                         color: AppColors.incomeFor(
                                           theme.brightness,
@@ -209,8 +205,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       BarChartRodData(
-                                        toY:
-                                            series[index].expenseMinor.toDouble(),
+                                        toY: series[index].expenseMinor
+                                            .toDouble(),
                                         width: 8,
                                         color: AppColors.expenseFor(
                                           theme.brightness,
@@ -224,8 +220,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                               gridData: FlGridData(
                                 show: true,
                                 drawVerticalLine: false,
-                                horizontalInterval:
-                                    math.max(1, maxPoint / 4).toDouble(),
+                                horizontalInterval: math
+                                    .max(1, maxPoint / 4)
+                                    .toDouble(),
                                 getDrawingHorizontalLine: (value) => FlLine(
                                   color: theme.colorScheme.outlineVariant,
                                   strokeWidth: 1,
@@ -238,8 +235,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                   sideTitles: SideTitles(
                                     showTitles: true,
                                     reservedSize: 52,
-                                    interval:
-                                        math.max(1, maxPoint / 4).toDouble(),
+                                    interval: math
+                                        .max(1, maxPoint / 4)
+                                        .toDouble(),
                                     getTitlesWidget: (value, meta) {
                                       if (value <= 0) {
                                         return const SizedBox.shrink();
@@ -256,10 +254,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                           overflow: TextOverflow.ellipsis,
                                           style: theme.textTheme.labelSmall
                                               ?.copyWith(
-                                            color: theme
-                                                .colorScheme.onSurfaceVariant,
-                                            fontSize: 10,
-                                          ),
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                                fontSize: 10,
+                                              ),
                                         ),
                                       );
                                     },
@@ -271,8 +270,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                     reservedSize: 28,
                                     getTitlesWidget: (value, meta) {
                                       final index = value.toInt();
-                                      if (index < 0 ||
-                                          index >= series.length) {
+                                      if (index < 0 || index >= series.length) {
                                         return const SizedBox.shrink();
                                       }
                                       return SideTitleWidget(
@@ -285,9 +283,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                           ),
                                           style: theme.textTheme.labelSmall
                                               ?.copyWith(
-                                            color: theme
-                                                .colorScheme.onSurfaceVariant,
-                                          ),
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
                                         ),
                                       );
                                     },
@@ -300,12 +299,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                   fitInsideVertically: true,
                                   getTooltipColor: (group) =>
                                       theme.colorScheme.inverseSurface,
-                                  getTooltipItem: (
-                                    group,
-                                    groupIndex,
-                                    rod,
-                                    rodIndex,
-                                  ) {
+                                  getTooltipItem: (group, groupIndex, rod, rodIndex) {
                                     final point = series[group.x];
                                     final isIncome = rodIndex == 0;
                                     final amount = isIncome
@@ -380,9 +374,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       ),
                     )
                   else
-                    for (var index = 0;
-                        index < categoryTotals.length;
-                        index++) ...<Widget>[
+                    for (
+                      var index = 0;
+                      index < categoryTotals.length;
+                      index++
+                    ) ...<Widget>[
                       _CategoryRow(
                         total: categoryTotals[index],
                         maxAmount: categoryTotals.first.amountMinor,
@@ -422,10 +418,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 }
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({
-    required this.totals,
-    required this.currencyCode,
-  });
+  const _SummaryCard({required this.totals, required this.currencyCode});
 
   final MonthTotals totals;
   final String currencyCode;
@@ -568,9 +561,8 @@ class _LegendDot extends StatelessWidget {
         const SizedBox(width: 4),
         Text(
           label,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ],
     );
@@ -626,10 +618,17 @@ class _CategoryRow extends StatelessWidget {
                       style: theme.textTheme.labelMedium,
                     ),
                   ),
-                  MoneyText(
-                    amountMinor: total.amountMinor,
-                    currencyCode: currencyCode,
-                    style: theme.textTheme.labelMedium,
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: MoneyText(
+                        amountMinor: total.amountMinor,
+                        currencyCode: currencyCode,
+                        style: theme.textTheme.labelMedium,
+                      ),
+                    ),
                   ),
                 ],
               ),

@@ -6,32 +6,35 @@ import '../utils/digits.dart';
 import 'ai_models.dart';
 
 class ExtractedAmount {
-  const ExtractedAmount({
-    required this.amountMinor,
-    required this.matchedText,
-  });
+  const ExtractedAmount({required this.amountMinor, required this.matchedText});
 
   final int amountMinor;
   final String matchedText;
 }
 
 class ExtractedDate {
-  const ExtractedDate({
-    required this.dateKey,
-    required this.matchedText,
-  });
+  const ExtractedDate({required this.dateKey, required this.matchedText});
 
   final String dateKey;
   final String matchedText;
 }
 
 class ExtractedDateRange {
-  const ExtractedDateRange({
-    required this.range,
+  const ExtractedDateRange({required this.range, required this.matchedText});
+
+  final AiDateRange range;
+  final String matchedText;
+}
+
+class ExtractedComparisonRanges {
+  const ExtractedComparisonRanges({
+    required this.current,
+    required this.previous,
     required this.matchedText,
   });
 
-  final AiDateRange range;
+  final ExtractedDateRange current;
+  final ExtractedDateRange? previous;
   final String matchedText;
 }
 
@@ -97,12 +100,45 @@ abstract final class BilingualParser {
   }) {
     final normalized = normalize(rawInput);
 
-    // Avoid mistaking explicit ISO / slash dates for amounts.
-    final withoutDates = normalized
+    // Avoid mistaking explicit ISO / slash dates, quarters, calendar years,
+    // or month-year phrases for amounts.
+    final monthAlternation = _monthNames.keys.toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    var withoutDates = normalized
         .replaceAll(RegExp(r'\b\d{4}-\d{1,2}-\d{1,2}\b'), ' ')
         .replaceAll(RegExp(r'\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b'), ' ')
         .replaceAll(
-          RegExp(r'(?:^|\s)(?:last|اخر)\s+\d+\s+(?:days?|weeks?|months?|years?|ايام|يوم|اسابيع|اسبوع|شهور|شهر|سنوات|سنه)(?=\s|$)'),
+          RegExp(r'\b(?:q|quarter)\s*[1-4](?:\s*(?:19|20)\d{2})?\b'),
+          ' ',
+        )
+        .replaceAll(
+          RegExp(
+            r'(?:^|\s)الربع\s+(?:الاول|الثاني|الثالث|الرابع)(?:\s+(?:19|20)\d{2})?(?=\s|$)',
+          ),
+          ' ',
+        )
+        .replaceAll(
+          RegExp(
+            '(?:^|\\s)(?:${monthAlternation.map(RegExp.escape).join('|')})(?:\\s+(?:19|20)\\d{2})?(?=\\s|\$)',
+          ),
+          ' ',
+        )
+        .replaceAll(
+          RegExp(
+            r'(?:^|\s)(?:in|for|during|year|of|from|since|until|through|to)\s+(?:19|20)\d{2}(?=\s|$)',
+          ),
+          ' ',
+        )
+        .replaceAll(
+          RegExp(
+            r'(?:^|\s)(?:في|سنه|عام|خلال|من|منذ|حتى)\s+(?:19|20)\d{2}(?=\s|$)',
+          ),
+          ' ',
+        )
+        .replaceAll(
+          RegExp(
+            r'(?:^|\s)(?:last|previous|past|اخر|السابق(?:ه)?)\s+\d+\s+(?:days?|weeks?|months?|years?|ايام|يوم|اسابيع|اسبوع|شهور|شهر|سنوات|سنه)(?=\s|$)',
+          ),
           ' ',
         )
         .replaceAll(
@@ -110,13 +146,28 @@ abstract final class BilingualParser {
           ' ',
         )
         .replaceAll(
-          RegExp(r'(?:^|\s)(?:من|منذ|قبل)\s+\d+\s+(?:ايام|يوم|اسابيع|اسبوع|شهور|شهر)(?=\s|$)'),
+          RegExp(
+            r'(?:^|\s)(?:من|منذ|قبل)\s+\d+\s+(?:ايام|يوم|اسابيع|اسبوع|شهور|شهر)(?=\s|$)',
+          ),
           ' ',
         )
-        .replaceAll(
-          RegExp(r'(?:^|\s)(?:شهر|month)\s+\d{1,2}(?=\s|$)'),
-          ' ',
-        );
+        .replaceAll(RegExp(r'(?:^|\s)(?:شهر|month)\s+\d{1,2}(?=\s|$)'), ' ');
+
+    // Bare four-digit years belong to the query period when the utterance is
+    // a query ("expenses 2026") but remain a possible amount on add commands
+    // ("spent 2026 on rent").
+    final looksLikeQuery = RegExp(
+      r'\b(?:report|summary|total|average|avg|balance|balances|compare|comparison|show|list|breakdown|expenses?|income|transactions?|earnings|revenue|sales|net|spending|statement)\b|(?:تقرير|ملخص|اجمالي|متوسط|رصيد|قارن|مقارنه|عرض|اعرض|مصاريف|مصروفات|معاملات|دخل|ايرادات|مبيعات|صافي|انفاق)',
+    ).hasMatch(normalized);
+    final looksLikeAdd = RegExp(
+      r'\b(?:add|log|record|spent|paid|pay|received|earned|bought|buy|purchased|transfer|transferred|moved)\b|(?:اضف|ضيف|سجل|صرفت|صرف|دفعت|دفع|اشتريت|قبضت|استلمت|حولت|تحويل|نقلت|سحبت|ايداع|جالي|كسبت|بعت)',
+    ).hasMatch(normalized);
+    if (looksLikeQuery && !looksLikeAdd) {
+      withoutDates = withoutDates.replaceAll(
+        RegExp(r'(?:^|\s)(?:19|20)\d{2}(?=\s|$)'),
+        ' ',
+      );
+    }
 
     // 1. Numeric with optional k / thousand / ألف multiplier + half ("ونص")
     final numericPattern = RegExp(
@@ -308,12 +359,7 @@ abstract final class BilingualParser {
     }
 
     // Yesterday
-    for (final phrase in <String>[
-      'yesterday',
-      'امبارح',
-      'البارحه',
-      'امس',
-    ]) {
+    for (final phrase in <String>['yesterday', 'امبارح', 'البارحه', 'امس']) {
       if (_containsWordOrPhrase(normalized, phrase)) {
         return ExtractedDate(
           dateKey: dateKey(addDays(now, -1)),
@@ -323,17 +369,9 @@ abstract final class BilingualParser {
     }
 
     // Today
-    for (final phrase in <String>[
-      'today',
-      'اليوم',
-      'النهارده',
-      'النهاردة',
-    ]) {
+    for (final phrase in <String>['today', 'اليوم', 'النهارده', 'النهاردة']) {
       if (_containsWordOrPhrase(normalized, phrase)) {
-        return ExtractedDate(
-          dateKey: dateKey(now),
-          matchedText: phrase,
-        );
+        return ExtractedDate(dateKey: dateKey(now), matchedText: phrase);
       }
     }
 
@@ -349,9 +387,8 @@ abstract final class BilingualParser {
       }
     }
 
-    final arDaysAgo = RegExp(
-      r'\b(?:من|منذ|قبل)\s+(\d+)\s+(?:يوم|ايام)\b',
-    ).firstMatch(normalized);
+    final arDaysAgo = RegExp(r'\b(?:من|منذ|قبل)\s+(\d+)\s+(?:يوم|ايام)\b')
+        .firstMatch(normalized);
     if (arDaysAgo != null) {
       final n = int.tryParse(arDaysAgo.group(1)!);
       if (n != null && n >= 0 && n <= 3650) {
@@ -366,10 +403,7 @@ abstract final class BilingualParser {
     for (final entry in _weekdays.entries) {
       if (_containsWordOrPhrase(normalized, entry.key)) {
         final target = _mostRecentWeekday(now, entry.value);
-        return ExtractedDate(
-          dateKey: dateKey(target),
-          matchedText: entry.key,
-        );
+        return ExtractedDate(dateKey: dateKey(target), matchedText: entry.key);
       }
     }
 
@@ -387,6 +421,11 @@ abstract final class BilingualParser {
   /// Extracts a date range for aggregations and reports.
   static ExtractedDateRange? extractDateRange(String rawInput, DateTime now) {
     final normalized = normalize(rawInput);
+
+    final explicit = _extractExplicitRange(rawInput, now);
+    if (explicit != null) {
+      return explicit;
+    }
 
     // Today
     for (final phrase in <String>['today', 'اليوم', 'النهارده', 'النهاردة']) {
@@ -420,12 +459,12 @@ abstract final class BilingualParser {
       }
     }
 
-    // Last N months ("last 3 months", "اخر 3 شهور")
-    final lastMonthsEn = RegExp(r'\blast\s+(\d+)\s+months?\b')
+    // Last N months ("last 3 months", "previous 4 months", "اخر 3 شهور")
+    final lastMonthsEn = RegExp(r'\b(?:last|previous|past)\s+(\d+)\s+months?\b')
         .firstMatch(normalized);
-    final lastMonthsAr =
-        RegExp(r'(?:^|\s)اخر\s+(\d+)\s+(?:شهور|شهر|اشهر)(?=\s|$)')
-            .firstMatch(normalized);
+    final lastMonthsAr = RegExp(
+      r'(?:^|\s)(?:اخر|اخر|السابق(?:ه)?)\s+(\d+)\s+(?:شهور|شهر|اشهر)(?=\s|$)',
+    ).firstMatch(normalized);
     final monthsMatch = lastMonthsEn ?? lastMonthsAr;
     if (monthsMatch != null) {
       final count = int.tryParse(monthsMatch.group(1)!)?.clamp(1, 36);
@@ -444,11 +483,58 @@ abstract final class BilingualParser {
       }
     }
 
-    // Last N days ("last 7 days", "اخر 7 ايام")
-    final lastDaysEn = RegExp(r'\blast\s+(\d+)\s+days?\b').firstMatch(normalized);
-    final lastDaysAr =
-        RegExp(r'(?:^|\s)اخر\s+(\d+)\s+(?:ايام|يوم)(?=\s|$)')
-            .firstMatch(normalized);
+    // Last N weeks ("last 2 weeks", "اخر 3 أسابيع")
+    final lastWeeksEn = RegExp(r'\b(?:last|previous|past)\s+(\d+)\s+weeks?\b')
+        .firstMatch(normalized);
+    final lastWeeksAr = RegExp(
+      r'(?:^|\s)(?:اخر|السابق(?:ه)?)\s+(\d+)\s+(?:اسابيع|اسبوع)(?=\s|$)',
+    ).firstMatch(normalized);
+    final weeksMatch = lastWeeksEn ?? lastWeeksAr;
+    if (weeksMatch != null) {
+      final count = int.tryParse(weeksMatch.group(1)!)?.clamp(1, 104);
+      if (count != null) {
+        final start = addDays(now, -(count * 7 - 1));
+        return ExtractedDateRange(
+          range: AiDateRange(
+            startDateKey: dateKey(start),
+            endDateKey: dateKey(now),
+            labelEn: 'Last $count weeks',
+            labelAr: 'آخر $count أسابيع',
+          ),
+          matchedText: weeksMatch.group(0)!,
+        );
+      }
+    }
+
+    // Last N years ("last 2 years", "اخر 3 سنوات")
+    final lastYearsEn = RegExp(r'\b(?:last|previous|past)\s+(\d+)\s+years?\b')
+        .firstMatch(normalized);
+    final lastYearsAr = RegExp(
+      r'(?:^|\s)(?:اخر|السابق(?:ه)?)\s+(\d+)\s+(?:سنوات|سنه|اعوام|عام)(?=\s|$)',
+    ).firstMatch(normalized);
+    final yearsMatch = lastYearsEn ?? lastYearsAr;
+    if (yearsMatch != null) {
+      final count = int.tryParse(yearsMatch.group(1)!)?.clamp(1, 20);
+      if (count != null) {
+        final startYear = now.year - (count - 1);
+        return ExtractedDateRange(
+          range: AiDateRange(
+            startDateKey: '$startYear-01-01',
+            endDateKey: '${now.year}-12-31',
+            labelEn: 'Last $count years',
+            labelAr: 'آخر $count سنوات',
+          ),
+          matchedText: yearsMatch.group(0)!,
+        );
+      }
+    }
+
+    // Last N days ("last 7 days", "previous 30 days", "اخر 7 ايام")
+    final lastDaysEn = RegExp(r'\b(?:last|previous|past)\s+(\d+)\s+days?\b')
+        .firstMatch(normalized);
+    final lastDaysAr = RegExp(
+      r'(?:^|\s)(?:اخر|السابق(?:ه)?)\s+(\d+)\s+(?:ايام|يوم)(?=\s|$)',
+    ).firstMatch(normalized);
     final daysMatch = lastDaysEn ?? lastDaysAr;
     if (daysMatch != null) {
       final count = int.tryParse(daysMatch.group(1)!)?.clamp(1, 365);
@@ -464,6 +550,31 @@ abstract final class BilingualParser {
           matchedText: daysMatch.group(0)!,
         );
       }
+    }
+
+    // Quarters (this/last quarter, Q1 2026, الربع الأول 2026)
+    final quarter = _extractQuarterRange(normalized, now);
+    if (quarter != null) {
+      return quarter;
+    }
+
+    // A standalone calendar year ("report 2026", "expenses 2025").
+    final withoutExplicitDates = normalized
+        .replaceAll(RegExp(r'\b\d{4}-\d{1,2}-\d{1,2}\b'), ' ')
+        .replaceAll(RegExp(r'\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b'), ' ');
+    final yearMatch = RegExp(r'(?:^|\s)((?:19|20)\d{2})(?=\s|$)')
+        .firstMatch(withoutExplicitDates);
+    if (yearMatch != null) {
+      final year = int.parse(yearMatch.group(1)!);
+      return ExtractedDateRange(
+        range: AiDateRange(
+          startDateKey: '$year-01-01',
+          endDateKey: '$year-12-31',
+          labelEn: 'Year $year',
+          labelAr: 'سنة $year',
+        ),
+        matchedText: yearMatch.group(1)!,
+      );
     }
 
     // Last week
@@ -516,7 +627,9 @@ abstract final class BilingualParser {
     for (final phrase in <String>[
       'last month',
       'previous month',
+      'past month',
       'الشهر الماضي',
+      'الشهر السابق',
       'الشهر اللي فات',
       'الشهر الفائت',
     ]) {
@@ -563,7 +676,9 @@ abstract final class BilingualParser {
     for (final phrase in <String>[
       'last year',
       'previous year',
+      'past year',
       'السنه الماضيه',
+      'السنه السابقه',
       'السنه اللي فاتت',
       'العام الماضي',
     ]) {
@@ -616,19 +731,15 @@ abstract final class BilingualParser {
     ]) {
       if (normalized.contains(phrase)) {
         return ExtractedDateRange(
-          range: const AiDateRange(
-            labelEn: 'All time',
-            labelAr: 'كل الوقت',
-          ),
+          range: const AiDateRange(labelEn: 'All time', labelAr: 'كل الوقت'),
           matchedText: phrase,
         );
       }
     }
 
     // "month 11" / "شهر 11"
-    final monthNumMatch =
-        RegExp(r'(?:^|\s)(?:month|شهر)\s+(\d{1,2})(?=\s|$)')
-            .firstMatch(normalized);
+    final monthNumMatch = RegExp(r'(?:^|\s)(?:month|شهر)\s+(\d{1,2})(?=\s|$)')
+        .firstMatch(normalized);
     if (monthNumMatch != null) {
       final m = int.tryParse(monthNumMatch.group(1)!);
       if (m != null && m >= 1 && m <= 12) {
@@ -655,10 +766,11 @@ abstract final class BilingualParser {
       );
       final match = regex.firstMatch(normalized);
       if (match != null) {
-        final explicitYear =
-            match.group(1) != null ? int.tryParse(match.group(1)!) : null;
-        final year = explicitYear ??
-            (entry.value > now.month ? now.year - 1 : now.year);
+        final explicitYear = match.group(1) != null
+            ? int.tryParse(match.group(1)!)
+            : null;
+        final year =
+            explicitYear ?? (entry.value > now.month ? now.year - 1 : now.year);
         final target = DateTime(year, entry.value);
         final key = monthKey(target);
         return ExtractedDateRange(
@@ -675,6 +787,383 @@ abstract final class BilingualParser {
     }
 
     return null;
+  }
+
+  static DateTime? _validDate(int? year, int? month, int? day) {
+    if (year == null || month == null || day == null) {
+      return null;
+    }
+    if (month < 1 || month > 12 || day < 1 || day > 31) {
+      return null;
+    }
+    final date = DateTime(year, month, day);
+    if (date.year != year || date.month != month || date.day != day) {
+      return null;
+    }
+    return date;
+  }
+
+  static ExtractedDateRange? _extractExplicitRange(
+    String rawInput,
+    DateTime now,
+  ) {
+    final normalized = normalize(rawInput);
+
+    // Two explicit calendar dates: YYYY-MM-DD or DD/MM/YYYY.
+    final parsed = <({int offset, DateTime date, String text})>[];
+    for (final match in RegExp(
+      r'\b(\d{4})-(\d{1,2})-(\d{1,2})\b',
+    ).allMatches(normalized)) {
+      final date = _validDate(
+        int.tryParse(match.group(1)!),
+        int.tryParse(match.group(2)!),
+        int.tryParse(match.group(3)!),
+      );
+      if (date != null) {
+        parsed.add((offset: match.start, date: date, text: match.group(0)!));
+      }
+    }
+    for (final match in RegExp(
+      r'\b(\d{1,2})/(\d{1,2})/(\d{2,4})\b',
+    ).allMatches(normalized)) {
+      var year = int.tryParse(match.group(3)!);
+      if (year != null && year < 100) {
+        year += 2000;
+      }
+      final date = _validDate(
+        year,
+        int.tryParse(match.group(2)!),
+        int.tryParse(match.group(1)!),
+      );
+      if (date != null) {
+        parsed.add((offset: match.start, date: date, text: match.group(0)!));
+      }
+    }
+    parsed.sort((a, b) => a.offset.compareTo(b.offset));
+    if (parsed.length >= 2) {
+      var start = parsed.first.date;
+      var end = parsed[1].date;
+      if (start.isAfter(end)) {
+        final swap = start;
+        start = end;
+        end = swap;
+      }
+      final startKey = dateKey(start);
+      final endKey = dateKey(end);
+      return ExtractedDateRange(
+        range: AiDateRange(
+          startDateKey: startKey,
+          endDateKey: endKey,
+          labelEn: '$startKey → $endKey',
+          labelAr: '$startKey ← $endKey',
+        ),
+        matchedText: '${parsed.first.text} - ${parsed[1].text}',
+      );
+    }
+
+    if (parsed.length == 1) {
+      final key = dateKey(parsed.single.date);
+      if (RegExp(r'(?:^|\s)(?:since|from|منذ|من)\s+').hasMatch(normalized)) {
+        return ExtractedDateRange(
+          range: AiDateRange(
+            startDateKey: key,
+            endDateKey: dateKey(now),
+            labelEn: 'Since $key',
+            labelAr: 'منذ $key',
+          ),
+          matchedText: parsed.single.text,
+        );
+      }
+      if (RegExp(r'(?:^|\s)(?:until|till|to|حتى|لغايه)\s+')
+          .hasMatch(normalized)) {
+        return ExtractedDateRange(
+          range: AiDateRange(
+            endDateKey: key,
+            labelEn: 'Until $key',
+            labelAr: 'حتى $key',
+          ),
+          matchedText: parsed.single.text,
+        );
+      }
+      return ExtractedDateRange(
+        range: AiDateRange(
+          startDateKey: key,
+          endDateKey: key,
+          labelEn: key,
+          labelAr: key,
+        ),
+        matchedText: parsed.single.text,
+      );
+    }
+
+    // Two named months: "from January 2026 to March 2026", "من يناير إلى مارس".
+    final monthKeys = _monthNames.keys.toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    final monthPattern = RegExp(
+      '(?:^|\\s)(${monthKeys.map(RegExp.escape).join('|')})'
+      '(?:\\s+(\\d{4}))?(?=\\s|\$)',
+    );
+    final monthMatches = monthPattern.allMatches(normalized).toList();
+    final monthHits = <({int month, int year, int offset})>[];
+    for (final match in monthMatches) {
+      final month = _monthNames[match.group(1)];
+      if (month == null) continue;
+      final explicitYear = int.tryParse(match.group(2) ?? '');
+      final year =
+          explicitYear ?? (month > now.month ? now.year - 1 : now.year);
+      monthHits.add((month: month, year: year, offset: match.start));
+    }
+    monthHits.sort((a, b) => a.offset.compareTo(b.offset));
+    final unique = <({int month, int year, int offset})>[];
+    for (final hit in monthHits) {
+      if (unique.isEmpty || unique.last.offset != hit.offset) {
+        unique.add(hit);
+      }
+    }
+    if (unique.length >= 2) {
+      var first = DateTime(unique.first.year, unique.first.month, 1);
+      var last = DateTime(unique[1].year, unique[1].month, 1);
+      if (first.isAfter(last)) {
+        final swap = first;
+        first = last;
+        last = swap;
+      }
+      final firstKey = monthKey(first);
+      final lastKey = monthKey(last);
+      return ExtractedDateRange(
+        range: AiDateRange(
+          startDateKey: dateKey(startOfMonth(first)),
+          endDateKey: dateKey(endOfMonth(last)),
+          labelEn:
+              '${_safeFormatMonthKey(firstKey, 'en')} → ${_safeFormatMonthKey(lastKey, 'en')}',
+          labelAr:
+              '${_safeFormatMonthKey(firstKey, 'ar')} ← ${_safeFormatMonthKey(lastKey, 'ar')}',
+        ),
+        matchedText:
+            '${unique.first.month}/${unique.first.year} - ${unique[1].month}/${unique[1].year}',
+      );
+    }
+
+    return null;
+  }
+
+  static ExtractedDateRange? _extractQuarterRange(
+    String normalized,
+    DateTime now,
+  ) {
+    DateTime quarterStart(int year, int quarter) {
+      return DateTime(year, (quarter - 1) * 3 + 1, 1);
+    }
+
+    AiDateRange makeRange(int year, int quarter, String matched) {
+      final start = quarterStart(year, quarter);
+      final end = DateTime(year, quarter * 3 + 1, 0);
+      return AiDateRange(
+        startDateKey: dateKey(start),
+        endDateKey: dateKey(end),
+        labelEn: 'Q$quarter $year',
+        labelAr: 'الربع $quarter $year',
+      );
+    }
+
+    for (final phrase in <String>[
+      'this quarter',
+      'current quarter',
+      'هذا الربع',
+      'الربع الحالي',
+      'الربع ده',
+    ]) {
+      if (_containsWordOrPhrase(normalized, phrase)) {
+        final q = ((now.month - 1) ~/ 3) + 1;
+        return ExtractedDateRange(
+          range: makeRange(now.year, q, phrase),
+          matchedText: phrase,
+        );
+      }
+    }
+    for (final phrase in <String>[
+      'last quarter',
+      'previous quarter',
+      'الربع الماضي',
+      'الربع السابق',
+      'الربع اللي فات',
+    ]) {
+      if (_containsWordOrPhrase(normalized, phrase)) {
+        final currentQuarter = ((now.month - 1) ~/ 3) + 1;
+        final prevQuarter = currentQuarter == 1 ? 4 : currentQuarter - 1;
+        final prevYear = currentQuarter == 1 ? now.year - 1 : now.year;
+        return ExtractedDateRange(
+          range: makeRange(prevYear, prevQuarter, phrase),
+          matchedText: phrase,
+        );
+      }
+    }
+    final enQ = RegExp(r'\b(?:q|quarter)\s*([1-4])(?:\s*(20\d{2}))?\b')
+        .firstMatch(normalized);
+    if (enQ != null) {
+      final q = int.tryParse(enQ.group(1)!);
+      if (q != null && q >= 1 && q <= 4) {
+        final year = int.tryParse(enQ.group(2) ?? '') ?? now.year;
+        return ExtractedDateRange(
+          range: makeRange(year, q, enQ.group(0)!),
+          matchedText: enQ.group(0)!,
+        );
+      }
+    }
+    final arQ = RegExp(
+      r'(?:^|\s)الربع\s+(الاول|الثاني|الثالث|الرابع)(?:\s+(20\d{2}))?(?=\s|$)',
+    ).firstMatch(normalized);
+    if (arQ != null) {
+      final ordinals = <String, int>{
+        'الاول': 1,
+        'الثاني': 2,
+        'الثالث': 3,
+        'الرابع': 4,
+      };
+      final q = ordinals[arQ.group(1)!];
+      if (q != null) {
+        final year = int.tryParse(arQ.group(2) ?? '') ?? now.year;
+        return ExtractedDateRange(
+          range: makeRange(year, q, arQ.group(0)!),
+          matchedText: arQ.group(0)!,
+        );
+      }
+    }
+    return null;
+  }
+
+  /// Splits comparison queries into two explicit periods where possible.
+  ///
+  /// Supports "compare X vs Y", "X compared to Y", and Arabic "قارن X مقابل Y".
+  static ExtractedComparisonRanges? extractComparisonRanges(
+    String rawInput,
+    DateTime now,
+  ) {
+    final normalized = normalize(rawInput);
+    final candidates = <(String, String)>[];
+
+    final compareSplit = RegExp(
+      r'compare\s+(?:between\s+)?(.+?)\s+(?:to|with|and)\s+(.+)',
+    ).firstMatch(normalized);
+    if (compareSplit != null) {
+      candidates.add((compareSplit.group(1)!, compareSplit.group(2)!));
+    }
+    final arCompare = RegExp(
+      r'قارن\s+(?:بين\s+)?(.+?)\s+(?:مقابل|ضد|مع)\s+(.+)',
+    ).firstMatch(normalized);
+    if (arCompare != null) {
+      candidates.add((arCompare.group(1)!, arCompare.group(2)!));
+    }
+    final arCompareWaw = RegExp(r'قارن\s+(?:بين\s+)?(.+?)\s+و(.+)')
+        .firstMatch(normalized);
+    if (arCompareWaw != null) {
+      candidates.add((arCompareWaw.group(1)!, arCompareWaw.group(2)!));
+    }
+    final arCompareBi = RegExp(r'قارن\s+(?:بين\s+)?(.+?)\s+ب(.+)')
+        .firstMatch(normalized);
+    if (arCompareBi != null) {
+      candidates.add((arCompareBi.group(1)!, arCompareBi.group(2)!));
+    }
+    final differenceBetween = RegExp(
+      r'(?:difference|comparison)\s+(?:between\s+)?(.+?)\s+(?:and|to|with)\s+(.+)',
+    ).firstMatch(normalized);
+    if (differenceBetween != null) {
+      candidates.add((
+        differenceBetween.group(1)!,
+        differenceBetween.group(2)!,
+      ));
+    }
+    final arDifference = RegExp(r'(?:الفرق|مقارنه)\s+(?:بين\s+)?(.+?)\s+و(.+)')
+        .firstMatch(normalized);
+    if (arDifference != null) {
+      candidates.add((arDifference.group(1)!, arDifference.group(2)!));
+    }
+    final delimiter = RegExp(
+      r'\s+(?:vs\.?|versus|compared\s+(?:to|with)|against|مقابل|ضد)\s+',
+    ).firstMatch(normalized);
+    if (delimiter != null) {
+      candidates.add((
+        normalized.substring(0, delimiter.start),
+        normalized.substring(delimiter.end),
+      ));
+    }
+
+    for (final (left, right) in candidates) {
+      final leftRange = extractDateRange(left, now);
+      final rightRange = extractDateRange(right, now);
+      if (leftRange != null && rightRange != null) {
+        var previous = rightRange;
+        final rightNorm = normalize(right);
+        final sameRange =
+            leftRange.range.startDateKey == rightRange.range.startDateKey &&
+            leftRange.range.endDateKey == rightRange.range.endDateKey;
+        final previousWord = RegExp(
+          r'\b(?:previous|prior|preceding|last|past)\b|السابق|الماضي|قبل',
+        ).hasMatch(rightNorm);
+        if (sameRange && previousWord) {
+          final shifted = previousRange(leftRange.range);
+          if (shifted != null) {
+            previous = ExtractedDateRange(
+              range: shifted,
+              matchedText: rightRange.matchedText,
+            );
+          }
+        }
+        return ExtractedComparisonRanges(
+          current: leftRange,
+          previous: previous,
+          matchedText: '${leftRange.matchedText} / ${previous.matchedText}',
+        );
+      }
+      if (leftRange != null) {
+        return ExtractedComparisonRanges(
+          current: leftRange,
+          previous: null,
+          matchedText: leftRange.matchedText,
+        );
+      }
+    }
+    return null;
+  }
+
+  /// Returns the period immediately before [range] with equal length.
+  ///
+  /// Month-labelled ranges use the previous calendar month; explicit ranges
+  /// shift by the same number of days.
+  static AiDateRange? previousRange(AiDateRange range) {
+    if (range.monthKey != null) {
+      final prevMonth = shiftMonthKey(range.monthKey!, -1);
+      return AiDateRange(
+        startDateKey: '$prevMonth-01',
+        endDateKey: dateKey(endOfMonth(parseMonthKey(prevMonth))),
+        labelEn: formatMonthKey(prevMonth, 'en'),
+        labelAr: formatMonthKey(prevMonth, 'ar'),
+        monthKey: prevMonth,
+      );
+    }
+    final startKey = range.startDateKey;
+    final endKey = range.endDateKey;
+    // Open-ended ranges ("since ..." / "until ...") do not have a meaningful
+    // equal-length previous period.
+    if (startKey == null || endKey == null) {
+      return null;
+    }
+    final start = parseDateKey(startKey);
+    final end = parseDateKey(endKey);
+    final spanDays = end.difference(start).inDays + 1;
+    if (spanDays <= 0) {
+      return null;
+    }
+    final prevEnd = addDays(start, -1);
+    final prevStart = addDays(prevEnd, -(spanDays - 1));
+    final prevStartKey = dateKey(prevStart);
+    final prevEndKey = dateKey(prevEnd);
+    return AiDateRange(
+      startDateKey: prevStartKey,
+      endDateKey: prevEndKey,
+      labelEn: '$prevStartKey → $prevEndKey',
+      labelAr: '$prevStartKey ← $prevEndKey',
+    );
   }
 
   static AiDateRange defaultMonthRange(DateTime now) {
@@ -719,8 +1208,11 @@ abstract final class BilingualParser {
 
     for (var i = 0; i < tokens.length; i++) {
       final raw = tokens[i];
-      final stripped = raw.startsWith('و') && raw.length > 2 ? raw.substring(1) : raw;
-      final token = (_arabicNumeralValues.containsKey(stripped) ||
+      final stripped = raw.startsWith('و') && raw.length > 2
+          ? raw.substring(1)
+          : raw;
+      final token =
+          (_arabicNumeralValues.containsKey(stripped) ||
               stripped == 'نص' ||
               stripped == 'نصف' ||
               stripped == 'ربع')

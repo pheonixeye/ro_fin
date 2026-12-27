@@ -127,7 +127,19 @@ abstract final class LocalLlmSchema {
         null;
     final wantsReport = !hasAmount && _looksLikeReport(normalizedInput);
     final wantsQuery =
-        !hasAmount && !wantsReport && _looksLikeQuery(normalizedInput);
+        !hasAmount &&
+        !wantsReport &&
+        (_looksLikeQuery(normalizedInput) ||
+            BilingualParser.extractComparisonRanges(input, context.now) !=
+                null ||
+            BilingualParser.extractDateRange(input, context.now) != null);
+    final requestedComparison = (wantsQuery || wantsReport)
+        ? BilingualParser.extractComparisonRanges(input, context.now)
+        : null;
+    final requestedRange = (wantsQuery || wantsReport)
+        ? (requestedComparison?.current.range ??
+              BilingualParser.extractDateRange(input, context.now)?.range)
+        : null;
     final includeBothNames = input.isEmpty || (hasArabic && hasLatin);
     String names(String en, String ar) {
       if (includeBothNames) {
@@ -202,11 +214,25 @@ abstract final class LocalLlmSchema {
 
     final queryType = typeHint == TxnType.income ? 'income' : 'expense';
     final lastMonth = _mentionsLastMonth(normalizedInput);
-    final queryStart = lastMonth ? lastMonthStart : thisMonthStart;
-    final queryEnd = lastMonth ? lastMonthEnd : thisMonthEnd;
+    final fallbackStart = lastMonth ? lastMonthStart : thisMonthStart;
+    final fallbackEnd = lastMonth ? lastMonthEnd : thisMonthEnd;
+    final queryStart =
+        requestedRange?.startDateKey ??
+        (requestedRange?.endDateKey != null ? '2000-01-01' : fallbackStart);
+    final queryEnd =
+        requestedRange?.endDateKey ??
+        (requestedRange?.startDateKey != null
+            ? dateKey(context.now)
+            : fallbackEnd);
+    final comparisonRange =
+        requestedComparison?.previous?.range ??
+        (requestedComparison != null
+            ? BilingualParser.previousRange(requestedComparison.current.range)
+            : null);
     final wantsPeriod = wantsQuery || wantsReport;
     final periodSection = wantsPeriod
-        ? '\nPeriod: $queryStart..$queryEnd. Use these exact startDateKey and endDateKey values.'
+        ? '\nRequested period: $queryStart..$queryEnd. Use these exact startDateKey and endDateKey values.'
+              '${comparisonRange == null ? '' : '\nComparison period: ${comparisonRange.startDateKey}..${comparisonRange.endDateKey}. Set comparisonStartDateKey and comparisonEndDateKey to these values.'}'
         : '';
     final dateRule = wantsPeriod
         ? '- Query/report: startDateKey=$queryStart, endDateKey=$queryEnd; amount null; note "".'
@@ -215,7 +241,12 @@ abstract final class LocalLlmSchema {
       final type = report ? 'null' : '"$queryType"';
       final metric = report ? 'null' : '"sum"';
       final intent = report ? 'report' : 'aggregate';
-      return '"$utterance" => {"intent":"$intent","type":$type,"amount":null,"spaceId":"$activeSpaceId","accountId":null,"toAccountId":null,"categoryId":null,"dateKey":null,"note":"","metric":$metric,"groupBy":"none","startDateKey":"$queryStart","endDateKey":"$queryEnd","latestOnly":false}';
+      final comparisonFields = comparisonRange == null
+          ? ''
+          : report
+          ? ',"comparisonStartDateKey":"${comparisonRange.startDateKey}","comparisonEndDateKey":"${comparisonRange.endDateKey}"'
+          : ',"comparePreviousPeriod":true,"comparisonStartDateKey":"${comparisonRange.startDateKey}","comparisonEndDateKey":"${comparisonRange.endDateKey}"';
+      return '"$utterance" => {"intent":"$intent","type":$type,"amount":null,"spaceId":"$activeSpaceId","accountId":null,"toAccountId":null,"categoryId":null,"dateKey":null,"note":"","metric":$metric,"groupBy":"none","startDateKey":"$queryStart","endDateKey":"$queryEnd"$comparisonFields,"latestOnly":false}';
     }
 
     final includeArabicExamples = input.isEmpty || hasArabic;
@@ -321,7 +352,7 @@ abstract final class LocalLlmSchema {
     ];
 
     return '''
-You are Rofin's offline finance command parser. Return JSON only.
+You are Fahim Afandi's offline finance command parser. Return JSON only.
 Today: $today. Currency: ${context.currencyCode}. Active space: $activeSpaceId.
 Spaces: ${spaces.map(spaceLine).join('; ')}
 Accounts: ${accounts.map(accountLine).join('; ')}
@@ -333,7 +364,10 @@ Rules:
 - note = the user's merchant/description as written; never "string".
 $dateRule
 - transfer: accountId=source, toAccountId=destination, must differ; categoryId and toAccountId are null otherwise.
+- Comparison: comparePreviousPeriod=true compares with the previous equal period; compareSpaces=true only for personal vs business; optional comparisonStartDateKey/comparisonEndDateKey for a second explicit period.
+- Report: optional accountId/categoryId/type filters and includeComparison/includeBudgets flags (default true).
 - Use the active space unless the user names another space or the category belongs to another space.
+- For queries/reports, set categoryId/accountId when the user names them; use the likely category when it fits.
 - Unclear command: {"intent":"help"}.
 
 Examples:
@@ -416,6 +450,11 @@ ${examples.join('\n')}
       'expenses',
       'income',
       'earned',
+      'balance',
+      'show',
+      'list',
+      'transactions',
+      'history',
       'كام',
       'كم',
       'إجمالي',
@@ -425,6 +464,11 @@ ${examples.join('\n')}
       'صرفت',
       'دخل',
       'قارن',
+      'رصيد',
+      'اعرض',
+      'عرض',
+      'معاملات',
+      'حركة',
     ]);
   }
 
@@ -483,7 +527,12 @@ ${examples.join('\n')}
       return null;
     }
 
-    final intent = (map['intent'] ?? '').toString().trim().toLowerCase();
+    final rawIntent = (map['intent'] ?? '').toString().trim().toLowerCase();
+    final intent = switch (rawIntent) {
+      'query' || 'search' => 'aggregate',
+      'summary' || 'generate_report' => 'report',
+      _ => rawIntent,
+    };
     if (!const <String>{
       'add',
       'remove',
@@ -507,41 +556,69 @@ ${examples.join('\n')}
         if (!category.archived) category.id: category,
     };
 
-    final space = _readId(
+    final strictFilters = intent == 'add' || intent == 'remove';
+    var space = _readId(
       map['spaceId'],
       spaces.keys.toSet(),
       allowAll: intent != 'add',
     );
-    final account = _readId(map['accountId'], accounts.keys.toSet());
-    final toAccount = _readId(map['toAccountId'], accounts.keys.toSet());
-    final category = _readId(map['categoryId'], categories.keys.toSet());
-    if (!space.ok || !account.ok || !toAccount.ok || !category.ok) {
-      return null;
+    var account = _readId(map['accountId'], accounts.keys.toSet());
+    var toAccount = _readId(map['toAccountId'], accounts.keys.toSet());
+    var category = _readId(map['categoryId'], categories.keys.toSet());
+    if (strictFilters) {
+      if (!space.ok || !account.ok || !toAccount.ok || !category.ok) {
+        return null;
+      }
+    } else {
+      // A malformed optional filter (or hallucinated ID) should not lose an
+      // otherwise usable query/report; drop the bad filter instead.
+      if (!space.ok) space = (ok: true, value: null);
+      if (!account.ok) account = (ok: true, value: null);
+      if (!toAccount.ok) toAccount = (ok: true, value: null);
+      if (!category.ok) category = (ok: true, value: null);
     }
 
     final date = _readDateKey(map['dateKey']);
-    final start = _readDateKey(map['startDateKey']);
-    final end = _readDateKey(map['endDateKey']);
-    if (!date.ok || !start.ok || !end.ok) {
+    var start = _readDateKey(map['startDateKey']);
+    var end = _readDateKey(map['endDateKey']);
+    if ((intent == 'add' || intent == 'remove') && !date.ok) {
       return null;
+    }
+    if (strictFilters && (!start.ok || !end.ok)) {
+      return null;
+    }
+    if (!strictFilters) {
+      if (!start.ok) start = (ok: true, value: null);
+      if (!end.ok) end = (ok: true, value: null);
     }
     if (start.value != null &&
         end.value != null &&
         start.value!.compareTo(end.value!) > 0) {
-      return null;
+      if (strictFilters) {
+        return null;
+      }
+      final swap = start.value;
+      start = (ok: true, value: end.value);
+      end = (ok: true, value: swap);
     }
 
     final type = _readType(map['type']);
     final amountMinor = _readAmountMinor(map['amount'], context.currencyCode);
     final note = _cleanNote(map['note']);
-    final dateRange = start.value != null || end.value != null
-        ? AiDateRange(
-            startDateKey: start.value,
-            endDateKey: end.value,
-            labelEn: '${start.value ?? '...'} → ${end.value ?? '...'}',
-            labelAr: '${start.value ?? '...'} ← ${end.value ?? '...'}',
-          )
-        : null;
+    final dateRange = _buildDateRange(start.value, end.value);
+    var compareStart = _readDateKey(map['comparisonStartDateKey']);
+    var compareEnd = _readDateKey(map['comparisonEndDateKey']);
+    if (strictFilters && (!compareStart.ok || !compareEnd.ok)) {
+      return null;
+    }
+    if (!strictFilters) {
+      if (!compareStart.ok) compareStart = (ok: true, value: null);
+      if (!compareEnd.ok) compareEnd = (ok: true, value: null);
+    }
+    final comparisonDateRange = _buildDateRange(
+      compareStart.value,
+      compareEnd.value,
+    );
 
     switch (intent) {
       case 'add':
@@ -641,6 +718,11 @@ ${examples.join('\n')}
         return AiAggregateCommand(
           metric: _readMetric(map['metric']),
           groupBy: _readGroupBy(map['groupBy']),
+          comparePreviousPeriod:
+              map['comparePreviousPeriod'] == true ||
+              comparisonDateRange != null,
+          compareSpaces: map['compareSpaces'] == true,
+          comparisonDateRange: comparisonDateRange,
           filter: AiTransactionFilter(
             type: type,
             spaceId: space.value ?? context.activeSpaceId,
@@ -654,10 +736,20 @@ ${examples.join('\n')}
         );
 
       case 'report':
+        if (category.value != null &&
+            !_categoryMatchesType(categories[category.value]!, type)) {
+          return null;
+        }
         return AiReportCommand(
           spaceId: space.value ?? context.activeSpaceId,
           dateRange:
               dateRange ?? BilingualParser.defaultMonthRange(context.now),
+          comparisonDateRange: comparisonDateRange,
+          accountId: account.value,
+          categoryId: category.value,
+          type: type,
+          includeComparison: map['includeComparison'] != false,
+          includeBudgets: map['includeBudgets'] != false,
           rawInput: rawInput,
           engineSource: engineSource,
         );
@@ -668,21 +760,49 @@ ${examples.join('\n')}
     return null;
   }
 
+  static AiDateRange? _buildDateRange(String? start, String? end) {
+    if (start == null && end == null) {
+      return null;
+    }
+    return AiDateRange(
+      startDateKey: start,
+      endDateKey: end,
+      labelEn: '${start ?? '...'} → ${end ?? '...'}',
+      labelAr: '${start ?? '...'} ← ${end ?? '...'}',
+    );
+  }
+
   static Map<String, dynamic>? _decodeJsonObject(String jsonText) {
-    final cleaned = jsonText
+    var cleaned = jsonText
         .trim()
         .replaceAll(RegExp(r'^```(?:json)?\s*', multiLine: true), '')
         .replaceAll(RegExp(r'```\s*$', multiLine: true), '')
         .trim();
-    try {
-      final decoded = jsonDecode(cleaned);
-      if (decoded is! Map) {
-        return null;
+    if (!cleaned.startsWith('{')) {
+      final first = cleaned.indexOf('{');
+      final last = cleaned.lastIndexOf('}');
+      if (first >= 0 && last > first) {
+        cleaned = cleaned.substring(first, last + 1);
       }
-      return Map<String, dynamic>.from(decoded);
-    } catch (_) {
-      return null;
     }
+    final candidates = <String>[
+      cleaned,
+      cleaned.replaceAllMapped(
+        RegExp(r',\s*([}\]])'),
+        (match) => match.group(1)!,
+      ),
+    ];
+    for (final candidate in candidates) {
+      try {
+        final decoded = jsonDecode(candidate);
+        if (decoded is Map) {
+          return Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {
+        // Try the next repair candidate.
+      }
+    }
+    return null;
   }
 
   static ({bool ok, String? value}) _readId(
@@ -721,7 +841,8 @@ ${examples.join('\n')}
     if (text.isEmpty || text.toLowerCase() == 'null') {
       return (ok: true, value: null);
     }
-    final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(text);
+    final match = RegExp(r'^(\d{4})[-/](\d{1,2})[-/](\d{1,2})')
+        .firstMatch(text);
     if (match == null) {
       return (ok: false, value: null);
     }
@@ -732,7 +853,9 @@ ${examples.join('\n')}
     if (date.year != year || date.month != month || date.day != day) {
       return (ok: false, value: null);
     }
-    return (ok: true, value: text);
+    final normalized =
+        '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}';
+    return (ok: true, value: normalized);
   }
 
   static int? _readAmountMinor(Object? raw, String currencyCode) {
@@ -759,23 +882,23 @@ ${examples.join('\n')}
 
   static TxnType? _readType(Object? raw) {
     return switch (raw?.toString().trim().toLowerCase()) {
-      'income' => TxnType.income,
-      'expense' => TxnType.expense,
-      'transfer' => TxnType.transfer,
+      'income' || 'revenue' || 'earning' => TxnType.income,
+      'expense' || 'spending' || 'spend' => TxnType.expense,
+      'transfer' || 'move' || 'movement' => TxnType.transfer,
       _ => null,
     };
   }
 
   static AiAggregateMetric _readMetric(Object? raw) {
     return switch (raw?.toString().trim().toLowerCase()) {
-      'count' => AiAggregateMetric.count,
-      'average' => AiAggregateMetric.average,
-      'max' => AiAggregateMetric.max,
-      'min' => AiAggregateMetric.min,
+      'count' || 'number' => AiAggregateMetric.count,
+      'average' || 'avg' || 'mean' => AiAggregateMetric.average,
+      'max' || 'highest' || 'largest' => AiAggregateMetric.max,
+      'min' || 'lowest' || 'smallest' => AiAggregateMetric.min,
       'net' => AiAggregateMetric.net,
-      'balance' => AiAggregateMetric.balance,
-      'compare' => AiAggregateMetric.compare,
-      'list' => AiAggregateMetric.list,
+      'balance' || 'balances' => AiAggregateMetric.balance,
+      'compare' || 'comparison' => AiAggregateMetric.compare,
+      'list' || 'transactions' || 'search' => AiAggregateMetric.list,
       _ => AiAggregateMetric.sum,
     };
   }
@@ -850,10 +973,13 @@ class HybridLocalAiEngine implements LocalAiEngine {
   }) async {
     final nluResult = await _nlu.parse(input: input, context: context);
 
+    final nluIsQuery =
+        nluResult is AiAggregateCommand || nluResult is AiReportCommand;
     final shouldEscalate =
         mode == AiEngineMode.hybridLocalLlm &&
         _llm.isReady &&
         (nluResult is AiUnknownCommand ||
+            nluIsQuery ||
             (nluResult is AiAddCommand && nluResult.draft.confidence < 0.7));
 
     if (!shouldEscalate) {
@@ -875,7 +1001,110 @@ class HybridLocalAiEngine implements LocalAiEngine {
       context: context,
       engineSource: 'local_llm',
     );
+    if (llmParsed == null) {
+      return nluResult;
+    }
+    if (nluResult is AiAddCommand) {
+      return llmParsed is AiAddCommand ? llmParsed : nluResult;
+    }
+    if (nluIsQuery) {
+      if (nluResult is AiAggregateCommand && llmParsed is AiAggregateCommand) {
+        return _mergeAggregate(nluResult, llmParsed, input, context);
+      }
+      if (nluResult is AiReportCommand && llmParsed is AiReportCommand) {
+        return _mergeReport(nluResult, llmParsed, input, context);
+      }
+      return llmParsed is AiAggregateCommand || llmParsed is AiReportCommand
+          ? llmParsed
+          : nluResult;
+    }
+    return llmParsed;
+  }
 
-    return llmParsed ?? nluResult;
+  /// Keeps deterministic dates and filters from the NLU while taking the
+  /// richer metric/intent understanding from the LLM. This way a partially
+  /// malformed model response still queries the database with the period and
+  /// filters the user actually asked for.
+  static ({AiDateRange? current, AiDateRange? previous}) _deterministicRanges(
+    String input,
+    DateTime now,
+  ) {
+    final comparison = BilingualParser.extractComparisonRanges(input, now);
+    final current =
+        comparison?.current.range ??
+        BilingualParser.extractDateRange(input, now)?.range;
+    final previous =
+        comparison?.previous?.range ??
+        (comparison != null && current != null
+            ? BilingualParser.previousRange(current)
+            : null);
+    return (current: current, previous: previous);
+  }
+
+  static AiAggregateCommand _mergeAggregate(
+    AiAggregateCommand nlu,
+    AiAggregateCommand llm,
+    String input,
+    AiContext context,
+  ) {
+    final ranges = _deterministicRanges(input, context.now);
+    final compareSpaces = nlu.compareSpaces || llm.compareSpaces;
+    final nluSpace = nlu.filter.spaceId;
+    final useNluSpace =
+        nluSpace != null &&
+        (compareSpaces || nluSpace != context.activeSpaceId);
+    return AiAggregateCommand(
+      metric: nlu.metric != AiAggregateMetric.sum ? nlu.metric : llm.metric,
+      groupBy: nlu.groupBy != AiGroupBy.none ? nlu.groupBy : llm.groupBy,
+      comparePreviousPeriod:
+          nlu.comparePreviousPeriod ||
+          llm.comparePreviousPeriod ||
+          ranges.previous != null ||
+          llm.comparisonDateRange != null,
+      compareSpaces: compareSpaces,
+      comparisonDateRange:
+          ranges.previous ?? llm.comparisonDateRange ?? nlu.comparisonDateRange,
+      filter: AiTransactionFilter(
+        type: nlu.filter.type ?? llm.filter.type,
+        spaceId: compareSpaces
+            ? 'all'
+            : (useNluSpace
+                  ? nluSpace
+                  : (llm.filter.spaceId ?? nlu.filter.spaceId)),
+        categoryId: nlu.filter.categoryId ?? llm.filter.categoryId,
+        accountId: nlu.filter.accountId ?? llm.filter.accountId,
+        dateRange:
+            ranges.current ?? llm.filter.dateRange ?? nlu.filter.dateRange,
+        noteQuery: nlu.filter.noteQuery ?? llm.filter.noteQuery,
+      ),
+      rawInput: input,
+      engineSource: llm.engineSource,
+    );
+  }
+
+  static AiReportCommand _mergeReport(
+    AiReportCommand nlu,
+    AiReportCommand llm,
+    String input,
+    AiContext context,
+  ) {
+    final ranges = _deterministicRanges(input, context.now);
+    final nluSpace = nlu.spaceId;
+    final useNluSpace =
+        nluSpace != null &&
+        (nluSpace == 'all' || nluSpace != context.activeSpaceId);
+    return AiReportCommand(
+      spaceId: useNluSpace ? nluSpace : (llm.spaceId ?? nlu.spaceId),
+      dateRange: ranges.current ?? llm.dateRange ?? nlu.dateRange,
+      comparisonDateRange:
+          ranges.previous ?? llm.comparisonDateRange ?? nlu.comparisonDateRange,
+      accountId: nlu.accountId ?? llm.accountId,
+      categoryId: nlu.categoryId ?? llm.categoryId,
+      type: nlu.type ?? llm.type,
+      includeComparison: nlu.includeComparison && llm.includeComparison,
+      includeBudgets: nlu.includeBudgets && llm.includeBudgets,
+      rawInput: input,
+      engineSource: llm.engineSource,
+    );
   }
 }

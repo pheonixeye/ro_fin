@@ -619,10 +619,11 @@ class AssistantAggregateCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Row(
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
               children: <Widget>[
                 _MetaChip(label: payload.localizedPeriod(locale)),
-                const SizedBox(width: 6),
                 _MetaChip(label: payload.localizedSpace(locale)),
               ],
             ),
@@ -674,6 +675,24 @@ class AssistantAggregateCard extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ],
+            if (payload.previousPeriodMinor != null) ...<Widget>[
+              const SizedBox(height: 12),
+              _PeriodComparison(
+                currentLabel: payload.localizedPeriod(locale),
+                currentMinor: payload.metric == AiAggregateMetric.count
+                    ? payload.count
+                    : primaryMinor,
+                previousLabel: locale == 'ar'
+                    ? (payload.previousPeriodLabelAr ??
+                          l10n.assistantPreviousPeriod)
+                    : (payload.previousPeriodLabelEn ??
+                          l10n.assistantPreviousPeriod),
+                previousMinor: payload.previousPeriodMinor!,
+                isCount: payload.metric == AiAggregateMetric.count,
+                currencyCode: payload.currencyCode,
+                locale: locale,
               ),
             ],
             if (payload.spaceSummaries.isNotEmpty) ...<Widget>[
@@ -766,7 +785,7 @@ class _AssistantReportCardState extends ConsumerState<AssistantReportCard> {
         final file = File(
           p.join(
             docs.path,
-            'rofin-report-${DateTime.now().millisecondsSinceEpoch}.md',
+            'fahim-afandi-report-${DateTime.now().millisecondsSinceEpoch}.md',
           ),
         );
         await file.writeAsString(text, flush: true);
@@ -795,7 +814,7 @@ class _AssistantReportCardState extends ConsumerState<AssistantReportCard> {
         spaces: ref.read(spacesRepositoryProvider).getAll(),
       );
       final fileName =
-          'rofin-report-${DateTime.now().millisecondsSinceEpoch}.csv';
+          'fahim-afandi-report-${DateTime.now().millisecondsSinceEpoch}.csv';
       final tempDir = await getTemporaryDirectory();
       final tempFile = File(p.join(tempDir.path, fileName));
       await tempFile.writeAsBytes(bytes, flush: true);
@@ -851,10 +870,15 @@ class _AssistantReportCardState extends ConsumerState<AssistantReportCard> {
                 Expanded(
                   child: Text(
                     report.localizedPeriod(locale),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
-                _MetaChip(label: report.localizedSpace(locale)),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: _MetaChip(label: report.localizedSpace(locale)),
+                ),
               ],
             ),
             const SizedBox(height: 14),
@@ -902,6 +926,11 @@ class _AssistantReportCardState extends ConsumerState<AssistantReportCard> {
                 style: theme.textTheme.labelMedium?.copyWith(color: netColor),
               ),
             ],
+            if (report.previousIncomeMinor != null ||
+                report.previousExpenseMinor != null) ...<Widget>[
+              const SizedBox(height: 8),
+              _PreviousReportPeriod(report: report, locale: locale),
+            ],
             if (report.spaceSummaries.length > 1) ...<Widget>[
               const SizedBox(height: 14),
               Text(l10n.assistantBySpace, style: theme.textTheme.labelLarge),
@@ -941,27 +970,271 @@ class _AssistantReportCardState extends ConsumerState<AssistantReportCard> {
                 ),
             ],
             const SizedBox(height: 12),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _exporting ? null : _exportCsv,
-                    icon: const Icon(Icons.table_chart_outlined, size: 18),
-                    label: Text(l10n.exportCsv),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final exportButton = OutlinedButton.icon(
+                  onPressed: _exporting ? null : _exportCsv,
+                  icon: const Icon(Icons.table_chart_outlined, size: 18),
+                  label: Text(
+                    l10n.exportCsv,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton.tonalIcon(
-                    onPressed: _exporting ? null : _shareTextSummary,
-                    icon: const Icon(Icons.ios_share_outlined, size: 18),
-                    label: Text(l10n.assistantShareReport),
+                );
+                final shareButton = FilledButton.tonalIcon(
+                  onPressed: _exporting ? null : _shareTextSummary,
+                  icon: const Icon(Icons.ios_share_outlined, size: 18),
+                  label: Text(
+                    l10n.assistantShareReport,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-              ],
+                );
+                if (constraints.maxWidth < 360) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      exportButton,
+                      const SizedBox(height: 8),
+                      shareButton,
+                    ],
+                  );
+                }
+                return Row(
+                  children: <Widget>[
+                    Expanded(child: exportButton),
+                    const SizedBox(width: 8),
+                    Expanded(child: shareButton),
+                  ],
+                );
+              },
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PeriodComparison extends StatelessWidget {
+  const _PeriodComparison({
+    required this.currentLabel,
+    required this.currentMinor,
+    required this.previousLabel,
+    required this.previousMinor,
+    required this.isCount,
+    required this.currencyCode,
+    required this.locale,
+  });
+
+  final String currentLabel;
+  final int currentMinor;
+  final String previousLabel;
+  final int previousMinor;
+  final bool isCount;
+  final String currencyCode;
+  final String locale;
+
+  String _format(int value, {bool signed = false}) {
+    if (isCount) {
+      final sign = signed && value > 0 ? '+' : '';
+      return '$sign$value';
+    }
+    final moneyLocale = locale == 'ar' ? 'ar_EG' : 'en_US';
+    if (signed) {
+      final sign = value > 0 ? '+' : '';
+      return '$sign${formatMoney(value, currencyCode, locale: moneyLocale)}';
+    }
+    return formatMoney(value, currencyCode, locale: moneyLocale);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final delta = currentMinor - previousMinor;
+    final deltaColor = delta >= 0
+        ? AppColors.incomeFor(theme.brightness)
+        : AppColors.expenseFor(theme.brightness);
+    final percent = previousMinor == 0 ? null : ((delta / previousMinor) * 100);
+    final percentText = percent == null
+        ? ''
+        : ' (${percent >= 0 ? '+' : ''}${percent.toStringAsFixed(1)}%)';
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(
+                Icons.compare_arrows,
+                size: 18,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  l10n.assistantPeriodComparison,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 340 ? 3 : 2;
+              final spacing = 12.0;
+              final itemWidth =
+                  (constraints.maxWidth - spacing * (columns - 1)) / columns;
+              return Wrap(
+                spacing: spacing,
+                runSpacing: 8,
+                children: <Widget>[
+                  SizedBox(
+                    width: itemWidth,
+                    child: _ComparisonValue(
+                      label: currentLabel,
+                      value: _format(currentMinor),
+                    ),
+                  ),
+                  SizedBox(
+                    width: itemWidth,
+                    child: _ComparisonValue(
+                      label: previousLabel,
+                      value: _format(previousMinor),
+                    ),
+                  ),
+                  SizedBox(
+                    width: itemWidth,
+                    child: _ComparisonValue(
+                      label: l10n.assistantChange,
+                      value: '${_format(delta, signed: true)}$percentText',
+                      color: deltaColor,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ComparisonValue extends StatelessWidget {
+  const _ComparisonValue({
+    required this.label,
+    required this.value,
+    this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            value,
+            maxLines: 1,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: color ?? theme.colorScheme.onSurface,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PreviousReportPeriod extends StatelessWidget {
+  const _PreviousReportPeriod({required this.report, required this.locale});
+
+  final AiFinancialReport report;
+  final String locale;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final prevIncome = report.previousIncomeMinor ?? 0;
+    final prevExpense = report.previousExpenseMinor ?? 0;
+    final prevNet = prevIncome - prevExpense;
+    final moneyLocale = locale == 'ar' ? 'ar_EG' : 'en_US';
+    final previousLabel = report.localizedPreviousPeriod(locale);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            previousLabel == null
+                ? l10n.assistantPreviousPeriod
+                : '${l10n.assistantPreviousPeriod} · $previousLabel',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            children: <Widget>[
+              Text(
+                '${l10n.income}: ${formatMoney(prevIncome, report.currencyCode, locale: moneyLocale)}',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: AppColors.incomeFor(theme.brightness),
+                ),
+              ),
+              Text(
+                '${l10n.expenses}: ${formatMoney(prevExpense, report.currencyCode, locale: moneyLocale)}',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: AppColors.expenseFor(theme.brightness),
+                ),
+              ),
+              Text(
+                '${l10n.net}: ${formatMoney(prevNet, report.currencyCode, locale: moneyLocale)}',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -1047,6 +1320,8 @@ class _MetaChip extends StatelessWidget {
       ),
       child: Text(
         label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: theme.textTheme.labelSmall?.copyWith(
           color: theme.colorScheme.onPrimaryContainer,
           fontWeight: FontWeight.w600,
@@ -1141,43 +1416,56 @@ class _SpaceComparisonRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(
-            summary.space.kind == SpaceKind.business
-                ? Icons.storefront_outlined
-                : Icons.person_outline,
-            size: 18,
-            color: Color(summary.space.color),
+          Row(
+            children: <Widget>[
+              Icon(
+                summary.space.kind == SpaceKind.business
+                    ? Icons.storefront_outlined
+                    : Icons.person_outline,
+                size: 18,
+                color: Color(summary.space.color),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  summary.space.localizedName(locale),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              summary.space.localizedName(locale),
-              style: theme.textTheme.labelLarge,
-            ),
-          ),
-          MoneyText(
-            amountMinor: summary.incomeMinor,
-            currencyCode: currencyCode,
-            sign: MoneySign.positive,
-            color: AppColors.incomeFor(brightness),
-            style: theme.textTheme.labelMedium,
-          ),
-          const SizedBox(width: 8),
-          MoneyText(
-            amountMinor: summary.expenseMinor,
-            currencyCode: currencyCode,
-            sign: MoneySign.negative,
-            color: AppColors.expenseFor(brightness),
-            style: theme.textTheme.labelMedium,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '${l10n.net}: ${formatMoney(summary.netMinor, currencyCode, locale: locale == 'ar' ? 'ar_EG' : 'en_US')}',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              MoneyText(
+                amountMinor: summary.incomeMinor,
+                currencyCode: currencyCode,
+                sign: MoneySign.positive,
+                color: AppColors.incomeFor(brightness),
+                style: theme.textTheme.labelMedium,
+              ),
+              MoneyText(
+                amountMinor: summary.expenseMinor,
+                currencyCode: currencyCode,
+                sign: MoneySign.negative,
+                color: AppColors.expenseFor(brightness),
+                style: theme.textTheme.labelMedium,
+              ),
+              Text(
+                '${l10n.net}: ${formatMoney(summary.netMinor, currencyCode, locale: locale == 'ar' ? 'ar_EG' : 'en_US')}',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1224,22 +1512,36 @@ class _BreakdownBarRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      item.localizedLabel(locale),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelMedium,
-                    ),
-                  ),
-                  MoneyText(
-                    amountMinor: item.amountMinor,
-                    currencyCode: currencyCode,
-                    style: theme.textTheme.labelMedium,
-                  ),
-                ],
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  return Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          item.localizedLabel(locale),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelMedium,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: constraints.maxWidth * 0.52,
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: MoneyText(
+                            amountMinor: item.amountMinor,
+                            currencyCode: currencyCode,
+                            style: theme.textTheme.labelMedium,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 4),
               ClipRRect(

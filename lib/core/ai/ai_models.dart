@@ -42,14 +42,7 @@ enum AiAggregateMetric {
   list,
 }
 
-enum AiGroupBy {
-  none,
-  category,
-  space,
-  account,
-  month,
-  day,
-}
+enum AiGroupBy { none, category, space, account, month, day }
 
 class AiDateRange {
   const AiDateRange({
@@ -160,8 +153,7 @@ class AiTransactionDraft {
       amountMinor: clearAmount ? null : (amountMinor ?? this.amountMinor),
       spaceId: spaceId ?? this.spaceId,
       accountId: accountId ?? this.accountId,
-      toAccountId:
-          clearToAccount ? null : (toAccountId ?? this.toAccountId),
+      toAccountId: clearToAccount ? null : (toAccountId ?? this.toAccountId),
       categoryId: clearCategory ? null : (categoryId ?? this.categoryId),
       dateKey: dateKey ?? this.dateKey,
       note: note ?? this.note,
@@ -237,6 +229,7 @@ class AiAggregateCommand extends AiParsedCommand {
     this.groupBy = AiGroupBy.none,
     this.comparePreviousPeriod = false,
     this.compareSpaces = false,
+    this.comparisonDateRange,
     required super.rawInput,
     required super.engineSource,
   }) : super(kind: AiIntentKind.aggregate);
@@ -246,12 +239,20 @@ class AiAggregateCommand extends AiParsedCommand {
   final AiGroupBy groupBy;
   final bool comparePreviousPeriod;
   final bool compareSpaces;
+
+  /// Explicit second period for comparisons such as "compare January vs March".
+  /// When null, the previous equal-length period is computed automatically.
+  final AiDateRange? comparisonDateRange;
 }
 
 class AiReportCommand extends AiParsedCommand {
   const AiReportCommand({
     this.spaceId,
     this.dateRange,
+    this.comparisonDateRange,
+    this.accountId,
+    this.categoryId,
+    this.type,
     this.includeComparison = true,
     this.includeBudgets = true,
     required super.rawInput,
@@ -260,15 +261,17 @@ class AiReportCommand extends AiParsedCommand {
 
   final String? spaceId;
   final AiDateRange? dateRange;
+  final AiDateRange? comparisonDateRange;
+  final String? accountId;
+  final String? categoryId;
+  final TxnType? type;
   final bool includeComparison;
   final bool includeBudgets;
 }
 
 class AiHelpCommand extends AiParsedCommand {
-  const AiHelpCommand({
-    required super.rawInput,
-    required super.engineSource,
-  }) : super(kind: AiIntentKind.help);
+  const AiHelpCommand({required super.rawInput, required super.engineSource})
+    : super(kind: AiIntentKind.help);
 }
 
 class AiUnknownCommand extends AiParsedCommand {
@@ -341,6 +344,8 @@ class AiFinancialReport {
     required this.transactions,
     this.previousIncomeMinor,
     this.previousExpenseMinor,
+    this.previousPeriodLabelEn,
+    this.previousPeriodLabelAr,
   });
 
   final String periodLabelEn;
@@ -361,6 +366,11 @@ class AiFinancialReport {
   final List<Txn> transactions;
   final int? previousIncomeMinor;
   final int? previousExpenseMinor;
+  final String? previousPeriodLabelEn;
+  final String? previousPeriodLabelAr;
+
+  String? localizedPreviousPeriod(String locale) =>
+      locale == 'ar' ? previousPeriodLabelAr : previousPeriodLabelEn;
 
   int get netMinor => incomeMinor - expenseMinor;
 
@@ -389,10 +399,7 @@ class AiPendingAddPayload extends AiPayload {
 }
 
 class AiPendingRemovePayload extends AiPayload {
-  const AiPendingRemovePayload({
-    required this.matches,
-    required this.filter,
-  });
+  const AiPendingRemovePayload({required this.matches, required this.filter});
 
   final List<Txn> matches;
   final AiTransactionFilter filter;
@@ -418,6 +425,9 @@ class AiAggregatePayload extends AiPayload {
     required this.accountBalances,
     this.spaceSummaries = const <AiSpaceSummary>[],
     this.previousPeriodMinor,
+    this.previousPeriodLabelEn,
+    this.previousPeriodLabelAr,
+    this.previousPeriodCount,
   });
 
   final AiAggregateMetric metric;
@@ -438,6 +448,9 @@ class AiAggregatePayload extends AiPayload {
   final List<AccountBalance> accountBalances;
   final List<AiSpaceSummary> spaceSummaries;
   final int? previousPeriodMinor;
+  final String? previousPeriodLabelEn;
+  final String? previousPeriodLabelAr;
+  final int? previousPeriodCount;
 
   int get netMinor => incomeMinor - expenseMinor;
 
@@ -455,10 +468,7 @@ class AiReportPayload extends AiPayload {
 }
 
 class AiHelpPayload extends AiPayload {
-  const AiHelpPayload({
-    required this.examplesEn,
-    required this.examplesAr,
-  });
+  const AiHelpPayload({required this.examplesEn, required this.examplesAr});
 
   final List<String> examplesEn;
   final List<String> examplesAr;

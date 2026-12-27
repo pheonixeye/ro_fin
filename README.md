@@ -1,10 +1,12 @@
-# Rofin — روفن
+# Fahim Afandi — فهيم افندي
+
+> Internal package and storage identifiers remain `rofin` / `com.rofin.app` for upgrade continuity.
 
 A private, offline-first money tracker for personal and small-business finances.
 Arabic-first with full English support, built with Flutter.
 
-Rofin keeps every record on the device. There is no account, no server, and no
-cloud sync.
+Fahim Afandi keeps every record on the device. There is no account, no server,
+and no cloud sync.
 
 Development status and the AI completion plan are tracked in
 `docs/ref/project-overview.ref` and `docs/ref/ai-completion-plan.ref`.
@@ -20,10 +22,13 @@ Development status and the AI completion plan are tracked in
 - **Local AI assistant** — type or speak Arabic / English commands to add,
   delete, query, and report on your finances, with a confirmation and undo step
   before anything changes. Built-in deterministic NLU by default, with optional
-  on-device GGUF / ONNX models. Runs entirely on-device.
+  on-device GGUF / ONNX models. Runs entirely on-device. Flexible date ranges,
+  arbitrary period comparisons, report filters, and previous-period deltas are
+  supported.
 - **Floating Android assistant** — optional draggable mic bubble over other
   apps (like AssistiveTouch). Tap it to open a compact quick-assistant panel,
-  speak a command, and confirm writes without opening the full app. Toggled in
+  speak a command, and confirm writes without opening or unlocking the full app.
+  It is restored natively after reboot while enabled. Toggled in
   **Settings → Local AI & voice**; requires an installed voice model and the
   system "Display over other apps" permission.
 - **Budgets** — monthly limits per space and category with live progress.
@@ -66,6 +71,10 @@ and Reports) turns natural Arabic or English into concrete actions:
   net, grouped by category, space, account, month, or day.
 - Compare periods or personal vs business, list matching transactions, and
   generate a shareable summary report.
+- Query flexible periods: explicit dates or months, years, quarters, last N
+  days/weeks/months/years, since/until, and comparisons between two arbitrary
+  periods. Reports accept category/account/type filters and can turn the
+  previous-period comparison or budgets on/off.
 - Show help and examples when a command is not understood.
 
 Writes are never applied silently. The assistant shows a preview card and waits
@@ -77,19 +86,20 @@ Everything is processed on-device by a deterministic bilingual NLU engine and a
 query executor that only reads local records — there are no API keys, network
 calls, or arithmetic left to a model. The optional hybrid mode accepts a local
 GGUF model and validates its structured JSON output; invalid output falls back
-to the built-in NLU. The llama.cpp runtime is compiled in but disabled by
-default:
+to the built-in NLU. The llama.cpp runtime is enabled by default when a GGUF
+model is attached and Hybrid mode is selected. It can be disabled at build time
+with:
 
 ```bash
 fvm flutter run -d <device> \
-  --dart-define=ROFIN_ENABLE_LLM_RUNTIME=true
+  --dart-define=ROFIN_ENABLE_LLM_RUNTIME=false
 ```
 
 Attach a `.gguf` file from **Settings → Local AI & voice** to use it. No model
 is bundled. In hybrid mode the settings sheet lists curated download pages:
 tapping **Download page** opens the page in the device browser, and the app
-itself has no `INTERNET` permission. After downloading, return to Rofin and
-attach the `.gguf` file.
+itself has no `INTERNET` permission. After downloading, return to Fahim Afandi
+and attach the `.gguf` file.
 
 ### Voice commands
 
@@ -98,14 +108,23 @@ runtime in a background isolate (16 kHz PCM from `record`). No speech model is
 bundled with the repository, so attach one first:
 
 1. Open **Settings → Local AI & voice** (or the setup button in the assistant).
-2. In **Download models**, tap **Download page** for a model (Whisper Base is
-   the recommended Arabic/English starting point) and download the listed
-   files in the browser. Rofin opens the page externally and never accesses
-   the network itself.
-3. Back in Rofin, tap **Pick downloaded speech model files** and select all
-   downloaded files together — Whisper `encoder`, `decoder`, and `tokens.txt`,
-   or a single-file ONNX model (SenseVoice / Paraformer) plus `tokens.txt`.
-4. Choose the voice language (auto, Arabic, or English).
+2. In **Download models**, tap **Download page** for **Whisper Small** (the
+   recommended Arabic/English choice) and download the listed files in the
+   browser. Whisper Base is lighter and faster but less accurate for Arabic.
+   Fahim Afandi opens the page externally and never accesses the network
+   itself.
+3. Back in Fahim Afandi, tap **Pick downloaded speech model files** and select
+   all downloaded files together — Whisper `encoder`, `decoder`, and
+   `tokens.txt`, or a single-file ONNX model (SenseVoice / Paraformer) plus
+   `tokens.txt`.
+4. Choose the voice language explicitly (Arabic or English) for better accuracy
+   instead of Auto.
+
+Voice recording uses Android's `voiceRecognition` audio source with raw PCM
+(no AGC/NS/AEC processing), normalizes quiet audio, and transcribes in a worker
+isolate. Whisper Small is recommended for Arabic. Settings also shows whether
+the local LLM runtime is ready and the last run's tokens, speed, and memory
+metrics.
 
 Whisper is non-streaming, so v1 shows a waveform/timer and then the final
 transcript rather than a live transcript. Audio and transcripts stay in memory
@@ -115,7 +134,7 @@ Android requests `RECORD_AUDIO` only when voice input is used.
 
 ### Floating assistant button (Android)
 
-Rofin can show a small draggable mic bubble above other apps, similar to
+Fahim Afandi can show a small draggable mic bubble above other apps, similar to
 AssistiveTouch:
 
 1. Configure a speech model first (see **Voice commands** above).
@@ -128,16 +147,19 @@ AssistiveTouch:
 Tap the bubble to open a translucent quick-assistant panel over the current
 app. It starts listening immediately, shows the result or transaction preview,
 and still requires **Confirm & save** before writing. Close it (or press back)
-to return to the previous app. If Rofin's app lock is enabled, the quick panel
-asks for device unlock first. Turning the switch off stops the service and
-removes the bubble.
+to return to the previous app. The floating assistant skips the separate app
+lock prompt (the device itself must already be unlocked); opening the full
+Fahim Afandi app still requires device authentication. Turning the switch off
+stops the service and removes the bubble. The enabled state is remembered
+natively so the bubble is restored after a reboot (and app update) when overlay
+permission is still granted.
 
-The app adds `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, and
-`FOREGROUND_SERVICE_SPECIAL_USE` for this feature and still has **no
-`INTERNET` permission**. The panel is a transparent activity over the current
-app because Android requires a visible foreground surface for microphone
-capture; Rofin's assistant logic, database, and voice model all stay in the
-single existing Flutter engine.
+The app adds `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`,
+`FOREGROUND_SERVICE_SPECIAL_USE`, and `RECEIVE_BOOT_COMPLETED` for this
+feature and still has **no `INTERNET` permission**. The panel is a transparent
+activity over the current app because Android requires a visible foreground
+surface for microphone capture; Fahim Afandi's assistant logic, database, and
+voice model all stay in the single existing Flutter engine.
 
 ## Build and run
 
@@ -158,9 +180,9 @@ fvm flutter build apk --release --split-per-abi
 # Linux desktop (preview; biometrics are bypassed in debug)
 fvm flutter run -d linux --debug
 
-# Optional local-LLM spike (attach a GGUF model in assistant settings)
+# Local LLM runtime is enabled by default; disable explicitly if needed
 fvm flutter run -d <device> \
-  --dart-define=ROFIN_ENABLE_LLM_RUNTIME=true
+  --dart-define=ROFIN_ENABLE_LLM_RUNTIME=false
 ```
 
 On Linux, `flutter_secure_storage` needs `libsecret-1`. If the development
@@ -200,7 +222,9 @@ assistant query executor (adds, deletes, aggregates, reports), an assistant
 widget flow with a fake voice backend, LLM schema validation, and a smoke test
 of the app shell.
 
-The LLM runtime tests are opt-in because they need a local model:
+Latest local checks (2026-12-27): `fvm flutter analyze` is clean and the test
+suite reports 98 passed, 1 skipped (the opt-in LLM runtime smoke test needs a
+model file). The LLM runtime tests are opt-in because they need a local model:
 
 ```bash
 # Desktop/VM smoke test
@@ -247,31 +271,42 @@ lib/
   SenseVoice, LFM2.5, and Qwen3 models. Links open in the system browser;
   downloaded files are imported through the system picker into app-private
   storage. Without a model, typing in the assistant works as usual.
-- The local LLM runtime is compiled in but gated behind
-  `ROFIN_ENABLE_LLM_RUNTIME`. Attach a `.gguf` model and enable the flag; with
-  the flag off, or with no model, the assistant uses the built-in NLU.
+- The local LLM runtime is compiled in and enabled by default when a `.gguf`
+  model is attached and Hybrid mode is selected. Build with
+  `ROFIN_ENABLE_LLM_RUNTIME=false` to disable it. Settings shows the truthful
+  runtime status (`ready`, no model, missing file, unsupported, disabled by
+  build) plus the last run metrics, and every assistant reply shows whether it
+  came from the Local LLM or Built-in NLU. Hybrid mode escalates queries and
+  reports to the model, preserves deterministic dates/filters if the model
+  output is incomplete, salvages common malformed JSON, and falls back to NLU
+  if the output is unusable.
 - Release builds are debug-signed. The arm64 sideload APK is ~70 MB; the fat
   APK is ~186 MB because it carries three ABIs. Native ONNX and llama/ggml
   libraries dominate the size.
-- The 2026-12-24 release check confirmed no `INTERNET` permission, only
+- The 2026-12-27 release check confirmed no `INTERNET` permission, only
   `USE_BIOMETRIC` / `RECORD_AUDIO` / `USE_FINGERPRINT` plus
   `SYSTEM_ALERT_WINDOW` / `FOREGROUND_SERVICE` /
-  `FOREGROUND_SERVICE_SPECIAL_USE` for the optional floating assistant, 16 KB
-  ZIP alignment, and 16 KB ELF `LOAD` alignment in the arm64 native libraries.
-  Model download links use an external-browser intent and add no network
-  permission.
+  `FOREGROUND_SERVICE_SPECIAL_USE` / `RECEIVE_BOOT_COMPLETED` for the optional
+  floating assistant, 16 KB ZIP alignment, and 16 KB ELF `LOAD` alignment in
+  the arm64 native libraries. Split release APKs: arm64-v8a 71.5 MB,
+  armeabi-v7a 50.8 MB, x86_64 71.5 MB. Model download links use an
+  external-browser intent and add no network permission.
 - The floating bubble, translucent quick panel, microphone capture, and offline
   voice pipeline were validated in debug on a Redmi 9C (Android 10,
-  armeabi-v7a) with overlay permission granted. `AudioRecord` stops when the
-  app goes to the background, and the quick panel respects app lock. After a
-  reboot the bubble returns the next time Rofin is opened.
-- Voice and LLM accuracy, memory, and latency have not yet been validated on a
-  real low-memory Android device.
+  armeabi-v7a) with overlay permission granted. The latest auth-free quick
+  panel, raw voice-recognition capture, boot restore, and on-device LLM runtime
+  changes have not yet been re-validated on a physical device because none was
+  attached during the 2026-12-27 build. `AudioRecord` stops when the app goes to
+  the background; the bubble is restored on reboot through a boot receiver
+  when still enabled/granted.
+- Voice accuracy with Whisper Small and local-LLM accuracy, memory, and
+  latency still need a golden-set / physical-device pass on a low-memory phone.
+  The app is still debug-signed for sideloading.
 - iOS and macOS runners are not included in this repository yet.
 - Biometric unlock is unavailable on Linux; debug builds bypass the lock there.
 
 ## License
 
-Application code is provided as-is for the Rofin project. Bundled IBM Plex
+Application code is provided as-is for the Fahim Afandi project. Bundled IBM Plex
 fonts are licensed under the SIL Open Font License; see
 `assets/fonts/OFL-*.txt`.

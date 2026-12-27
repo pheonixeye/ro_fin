@@ -8,10 +8,7 @@ import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 import 'assistant_settings.dart';
 
 class VoiceTranscriptionResult {
-  const VoiceTranscriptionResult({
-    required this.text,
-    required this.duration,
-  });
+  const VoiceTranscriptionResult({required this.text, required this.duration});
 
   final String text;
   final Duration duration;
@@ -107,28 +104,31 @@ class SherpaOnnxVoiceBackend implements VoiceSttBackend {
       encoder: AudioEncoder.pcm16bits,
       sampleRate: 16000,
       numChannels: 1,
-      autoGain: true,
-      noiseSuppress: true,
-      echoCancel: true,
+      // Raw speech is more accurate for Whisper than processed audio. The
+      // built-in AGC/NS/AEC effects can distort or suppress short commands.
+      autoGain: false,
+      noiseSuppress: false,
+      echoCancel: false,
+      androidConfig: AndroidRecordConfig(
+        audioSource: AndroidAudioSource.voiceRecognition,
+        manageBluetooth: false,
+      ),
     );
 
     final stream = await _recorder.startStream(recordConfig);
-    _audioSub = stream.listen(
-      (chunk) {
-        _pcmBuffer?.add(chunk);
-      },
-      onError: (_) {},
-    );
+    _audioSub = stream.listen((chunk) {
+      _pcmBuffer?.add(chunk);
+    }, onError: (_) {});
 
     _ampSub = _recorder
         .onAmplitudeChanged(const Duration(milliseconds: 90))
         .listen((amp) {
-      // Normalize dBFS (-60..0) to 0..1 for UI level meter.
-      final level = ((amp.current + 60.0) / 60.0).clamp(0.0, 1.0);
-      if (!_amplitudeController.isClosed) {
-        _amplitudeController.add(level);
-      }
-    });
+          // Normalize dBFS (-60..0) to 0..1 for UI level meter.
+          final level = ((amp.current + 60.0) / 60.0).clamp(0.0, 1.0);
+          if (!_amplitudeController.isClosed) {
+            _amplitudeController.add(level);
+          }
+        });
   }
 
   @override
@@ -163,7 +163,7 @@ class SherpaOnnxVoiceBackend implements VoiceSttBackend {
       throw const VoiceSttException(VoiceSttErrorCode.modelLoadFailed);
     }
 
-    final samples = pcm16ToFloat32(rawBytes);
+    final samples = normalizePcmSamples(pcm16ToFloat32(rawBytes));
 
     try {
       final transcript = await worker.transcribe(samples, 16000);
@@ -215,43 +215,75 @@ class SherpaOnnxVoiceBackend implements VoiceSttBackend {
     _loadedSignature = null;
   }
 
-  sherpa.OfflineRecognizerConfig _buildRecognizerConfig(AssistantConfig config) {
+  sherpa.OfflineRecognizerConfig _buildRecognizerConfig(
+    AssistantConfig config,
+  ) {
     final modelConfig = switch (config.sttModelType) {
       OfflineSttModelType.whisper => sherpa.OfflineModelConfig(
-          whisper: sherpa.OfflineWhisperModelConfig(
-            encoder: config.sttEncoderPath,
-            decoder: config.sttDecoderPath,
-            language: config.sttLanguage,
-            task: 'transcribe',
-          ),
-          tokens: config.sttTokensPath,
-          modelType: 'whisper',
-          numThreads: 2,
-          debug: false,
+        whisper: sherpa.OfflineWhisperModelConfig(
+          encoder: config.sttEncoderPath,
+          decoder: config.sttDecoderPath,
+          language: config.sttLanguage,
+          task: 'transcribe',
         ),
+        tokens: config.sttTokensPath,
+        modelType: 'whisper',
+        numThreads: 2,
+        debug: false,
+      ),
       OfflineSttModelType.senseVoice => sherpa.OfflineModelConfig(
-          senseVoice: sherpa.OfflineSenseVoiceModelConfig(
-            model: config.sttSingleModelPath,
-            language: config.sttLanguage.isEmpty ? 'auto' : config.sttLanguage,
-            useInverseTextNormalization: true,
-          ),
-          tokens: config.sttTokensPath,
-          numThreads: 2,
-          debug: false,
+        senseVoice: sherpa.OfflineSenseVoiceModelConfig(
+          model: config.sttSingleModelPath,
+          language: config.sttLanguage.isEmpty ? 'auto' : config.sttLanguage,
+          useInverseTextNormalization: true,
         ),
+        tokens: config.sttTokensPath,
+        numThreads: 2,
+        debug: false,
+      ),
       OfflineSttModelType.paraformer => sherpa.OfflineModelConfig(
-          paraformer: sherpa.OfflineParaformerModelConfig(
-            model: config.sttSingleModelPath,
-          ),
-          tokens: config.sttTokensPath,
-          modelType: 'paraformer',
-          numThreads: 2,
-          debug: false,
+        paraformer: sherpa.OfflineParaformerModelConfig(
+          model: config.sttSingleModelPath,
         ),
+        tokens: config.sttTokensPath,
+        modelType: 'paraformer',
+        numThreads: 2,
+        debug: false,
+      ),
     };
 
     return sherpa.OfflineRecognizerConfig(model: modelConfig);
   }
+}
+
+/// Boosts quiet recordings up to [maxGain] so Whisper receives a healthy
+/// signal level, without attenuating or clipping loud speech.
+Float32List normalizePcmSamples(
+  Float32List samples, {
+  double targetPeak = 0.9,
+  double maxGain = 4.0,
+}) {
+  if (samples.isEmpty) {
+    return samples;
+  }
+  var peak = 0.0;
+  for (final sample in samples) {
+    final magnitude = sample.abs();
+    if (magnitude > peak) {
+      peak = magnitude;
+    }
+  }
+  if (peak <= 0.0001 || peak >= targetPeak) {
+    return samples;
+  }
+  final gain = (targetPeak / peak).clamp(1.0, maxGain).toDouble();
+  if (gain <= 1.001) {
+    return samples;
+  }
+  for (var i = 0; i < samples.length; i++) {
+    samples[i] = (samples[i] * gain).clamp(-1.0, 1.0);
+  }
+  return samples;
 }
 
 /// Converts raw little-endian 16-bit signed PCM bytes into normalized
@@ -277,10 +309,10 @@ class _SherpaWorker {
     sherpa.OfflineRecognizerConfig config,
   ) async {
     final readyPort = ReceivePort();
-    final isolate = await Isolate.spawn(
-      _workerEntry,
-      (readyPort.sendPort, config),
-    );
+    final isolate = await Isolate.spawn(_workerEntry, (
+      readyPort.sendPort,
+      config,
+    ));
     final firstMsg = await readyPort.first;
     readyPort.close();
 

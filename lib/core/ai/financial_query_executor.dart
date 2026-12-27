@@ -85,10 +85,12 @@ abstract final class FinancialQueryExecutor {
     final draft = command.draft;
     final space = spaces.where((s) => s.id == draft.spaceId).firstOrNull;
     final account = accounts.where((a) => a.id == draft.accountId).firstOrNull;
-    final toAccount =
-        accounts.where((a) => a.id == draft.toAccountId).firstOrNull;
-    final category =
-        categories.where((c) => c.id == draft.categoryId).firstOrNull;
+    final toAccount = accounts
+        .where((a) => a.id == draft.toAccountId)
+        .firstOrNull;
+    final category = categories
+        .where((c) => c.id == draft.categoryId)
+        .firstOrNull;
 
     final amountStr = draft.amountMinor != null
         ? formatMoney(draft.amountMinor!, currencyCode, locale: 'en_US')
@@ -195,8 +197,7 @@ abstract final class FinancialQueryExecutor {
     required DateTime now,
   }) {
     final filter = command.filter;
-    final range =
-        filter.dateRange ?? BilingualParser.defaultMonthRange(now);
+    final range = filter.dateRange ?? BilingualParser.defaultMonthRange(now);
     final spaceId = filter.spaceId ?? 'all';
     final spaceLabel = _spaceLabels(spaceId, spaces);
 
@@ -205,8 +206,8 @@ abstract final class FinancialQueryExecutor {
       final filteredBalances = filter.accountId == null
           ? balances
           : balances
-              .where((b) => b.account.id == filter.accountId)
-              .toList(growable: false);
+                .where((b) => b.account.id == filter.accountId)
+                .toList(growable: false);
       final total = filteredBalances.fold<int>(
         0,
         (sum, b) => sum + b.balanceMinor,
@@ -230,8 +231,10 @@ abstract final class FinancialQueryExecutor {
 
       return AiExecutionResult(
         command: command,
-        messageEn: 'Total balance across ${filteredBalances.length} account(s): $totalEn.',
-        messageAr: 'إجمالي الرصيد في ${filteredBalances.length} حساب: $totalAr.',
+        messageEn:
+            'Total balance across ${filteredBalances.length} account(s): $totalEn.',
+        messageAr:
+            'إجمالي الرصيد في ${filteredBalances.length} حساب: $totalAr.',
         payload: AiAggregatePayload(
           metric: AiAggregateMetric.balance,
           currencyCode: currencyCode,
@@ -303,10 +306,10 @@ abstract final class FinancialQueryExecutor {
     final effectiveGroupBy = command.groupBy != AiGroupBy.none
         ? command.groupBy
         : (command.compareSpaces
-            ? AiGroupBy.space
-            : (filter.categoryId == null
-                ? AiGroupBy.category
-                : AiGroupBy.month));
+              ? AiGroupBy.space
+              : (filter.categoryId == null
+                    ? AiGroupBy.category
+                    : AiGroupBy.month));
 
     final breakdown = _buildBreakdown(
       transactions: metricTargets,
@@ -317,30 +320,60 @@ abstract final class FinancialQueryExecutor {
     );
 
     int? previousPeriodMinor;
-    if (command.comparePreviousPeriod && range.monthKey != null) {
-      final prevMonth = shiftMonthKey(range.monthKey!, -1);
-      final prevFilter = AiTransactionFilter(
-        type: filter.type,
-        spaceId: filter.spaceId,
-        categoryId: filter.categoryId,
-        accountId: filter.accountId,
-        dateRange: AiDateRange(
-          startDateKey: '$prevMonth-01',
-          endDateKey: dateKey(endOfMonth(parseMonthKey(prevMonth))),
-          labelEn: formatMonthKey(prevMonth, 'en'),
-          labelAr: formatMonthKey(prevMonth, 'ar'),
-          monthKey: prevMonth,
-        ),
-      );
-      final prevMatches = filterTransactions(
-        transactions: sorted,
-        filter: prevFilter,
-        accounts: accounts,
-        categories: categories,
-      );
-      previousPeriodMinor = prevMatches
-          .where((t) => filter.type != null || t.type != TxnType.transfer)
-          .fold<int>(0, (s, t) => s + t.amountMinor);
+    String? previousPeriodLabelEn;
+    String? previousPeriodLabelAr;
+    int? previousPeriodCount;
+    if (command.comparePreviousPeriod) {
+      final prevRange =
+          command.comparisonDateRange ?? _previousDateRange(range);
+      if (prevRange != null) {
+        final prevFilter = AiTransactionFilter(
+          type: filter.type,
+          spaceId: filter.spaceId,
+          categoryId: filter.categoryId,
+          accountId: filter.accountId,
+          noteQuery: filter.noteQuery,
+          dateRange: prevRange,
+        );
+        final prevMatches = filterTransactions(
+          transactions: sorted,
+          filter: prevFilter,
+          accounts: accounts,
+          categories: categories,
+        );
+        final prevTargets = filter.type != null
+            ? prevMatches
+            : prevMatches.where((t) => t.type != TxnType.transfer).toList();
+        var prevIncome = 0;
+        var prevExpense = 0;
+        for (final txn in prevMatches) {
+          if (txn.type == TxnType.income) prevIncome += txn.amountMinor;
+          if (txn.type == TxnType.expense) prevExpense += txn.amountMinor;
+        }
+        final prevSum = prevTargets.fold<int>(0, (a, t) => a + t.amountMinor);
+        final prevAvg = prevTargets.isEmpty
+            ? 0
+            : (prevSum / prevTargets.length).round();
+        final prevMax = prevTargets.isEmpty
+            ? 0
+            : prevTargets.map((t) => t.amountMinor).reduce(math.max);
+        final prevMin = prevTargets.isEmpty
+            ? 0
+            : prevTargets.map((t) => t.amountMinor).reduce(math.min);
+        previousPeriodMinor = switch (command.metric) {
+          AiAggregateMetric.count => prevTargets.length,
+          AiAggregateMetric.average => prevAvg,
+          AiAggregateMetric.max => prevMax,
+          AiAggregateMetric.min => prevMin,
+          AiAggregateMetric.net => prevIncome - prevExpense,
+          AiAggregateMetric.compare =>
+            filter.type == null ? prevIncome - prevExpense : prevSum,
+          _ => prevSum,
+        };
+        previousPeriodCount = prevTargets.length;
+        previousPeriodLabelEn = prevRange.labelEn;
+        previousPeriodLabelAr = prevRange.labelAr;
+      }
     }
 
     final netMinor = incomeMinor - expenseMinor;
@@ -349,6 +382,8 @@ abstract final class FinancialQueryExecutor {
       AiAggregateMetric.average => avgMinor,
       AiAggregateMetric.max => maxMinor,
       AiAggregateMetric.min => minMinor,
+      AiAggregateMetric.compare =>
+        filter.type == null ? netMinor : totalTargetMinor,
       _ => totalTargetMinor,
     };
 
@@ -357,40 +392,69 @@ abstract final class FinancialQueryExecutor {
     final netEn = formatMoney(netMinor, currencyCode, locale: 'en_US');
     final netAr = formatMoney(netMinor, currencyCode, locale: 'ar_EG');
 
-    final (msgEn, msgAr) = switch (command.metric) {
+    var (msgEn, msgAr) = switch (command.metric) {
       AiAggregateMetric.count => (
-          'Found ${metricTargets.length} matching transaction(s) in ${range.labelEn} (${spaceLabel.en}), totaling $moneyEn.',
-          'تم العثور على ${metricTargets.length} معاملة مطابقة في ${range.labelAr} (${spaceLabel.ar})، بإجمالي $moneyAr.',
-        ),
+        'Found ${metricTargets.length} matching transaction(s) in ${range.labelEn} (${spaceLabel.en}), totaling $moneyEn.',
+        'تم العثور على ${metricTargets.length} معاملة مطابقة في ${range.labelAr} (${spaceLabel.ar})، بإجمالي $moneyAr.',
+      ),
       AiAggregateMetric.average => (
-          'Average across ${metricTargets.length} transaction(s) in ${range.labelEn}: $moneyEn.',
-          'المتوسط عبر ${metricTargets.length} معاملة في ${range.labelAr}: $moneyAr.',
-        ),
+        'Average across ${metricTargets.length} transaction(s) in ${range.labelEn}: $moneyEn.',
+        'المتوسط عبر ${metricTargets.length} معاملة في ${range.labelAr}: $moneyAr.',
+      ),
       AiAggregateMetric.max => (
-          'Highest transaction in ${range.labelEn} (${spaceLabel.en}): $moneyEn.',
-          'أعلى معاملة في ${range.labelAr} (${spaceLabel.ar}): $moneyAr.',
-        ),
+        'Highest transaction in ${range.labelEn} (${spaceLabel.en}): $moneyEn.',
+        'أعلى معاملة في ${range.labelAr} (${spaceLabel.ar}): $moneyAr.',
+      ),
       AiAggregateMetric.min => (
-          'Lowest transaction in ${range.labelEn} (${spaceLabel.en}): $moneyEn.',
-          'أقل معاملة في ${range.labelAr} (${spaceLabel.ar}): $moneyAr.',
-        ),
+        'Lowest transaction in ${range.labelEn} (${spaceLabel.en}): $moneyEn.',
+        'أقل معاملة في ${range.labelAr} (${spaceLabel.ar}): $moneyAr.',
+      ),
       AiAggregateMetric.net => (
-          'Net result for ${range.labelEn} (${spaceLabel.en}): $netEn.',
-          'الصافي في ${range.labelAr} (${spaceLabel.ar}): $netAr.',
+        'Net result for ${range.labelEn} (${spaceLabel.en}): $netEn.',
+        'الصافي في ${range.labelAr} (${spaceLabel.ar}): $netAr.',
+      ),
+      AiAggregateMetric.compare => switch (filter.type) {
+        TxnType.expense => (
+          'Comparison for ${range.labelEn}: expenses are $moneyEn across ${metricTargets.length} transaction(s).',
+          'المقارنة في ${range.labelAr}: المصروفات $moneyAr عبر ${metricTargets.length} معاملة.',
         ),
-      AiAggregateMetric.compare => (
+        TxnType.income => (
+          'Comparison for ${range.labelEn}: income is $moneyEn across ${metricTargets.length} transaction(s).',
+          'المقارنة في ${range.labelAr}: الدخل $moneyAr عبر ${metricTargets.length} معاملة.',
+        ),
+        TxnType.transfer => (
+          'Comparison for ${range.labelEn}: transfers are $moneyEn across ${metricTargets.length} transaction(s).',
+          'المقارنة في ${range.labelAr}: التحويلات $moneyAr عبر ${metricTargets.length} معاملة.',
+        ),
+        null => (
           'Comparison for ${range.labelEn}: net is $netEn across ${metricTargets.length} transaction(s).',
           'المقارنة في ${range.labelAr}: الصافي $netAr عبر ${metricTargets.length} معاملة.',
         ),
+      },
       AiAggregateMetric.list => (
-          'Showing ${matched.length} transaction(s) for ${range.labelEn} (${spaceLabel.en}).',
-          'عرض ${matched.length} معاملة لـ ${range.labelAr} (${spaceLabel.ar}).',
-        ),
+        'Showing ${matched.length} transaction(s) for ${range.labelEn} (${spaceLabel.en}).',
+        'عرض ${matched.length} معاملة لـ ${range.labelAr} (${spaceLabel.ar}).',
+      ),
       _ => (
-          'Total for ${range.labelEn} (${spaceLabel.en}): $moneyEn across ${metricTargets.length} transaction(s).',
-          'الإجمالي في ${range.labelAr} (${spaceLabel.ar}): $moneyAr عبر ${metricTargets.length} معاملة.',
-        ),
+        'Total for ${range.labelEn} (${spaceLabel.en}): $moneyEn across ${metricTargets.length} transaction(s).',
+        'الإجمالي في ${range.labelAr} (${spaceLabel.ar}): $moneyAr عبر ${metricTargets.length} معاملة.',
+      ),
     };
+
+    if (previousPeriodMinor != null) {
+      final prevLabelEn = previousPeriodLabelEn ?? 'previous period';
+      final prevLabelAr = previousPeriodLabelAr ?? 'الفترة السابقة';
+      final prevValue = command.metric == AiAggregateMetric.count
+          ? '$previousPeriodMinor'
+          : formatMoney(previousPeriodMinor, currencyCode, locale: 'en_US');
+      final prevValueAr = command.metric == AiAggregateMetric.count
+          ? '$previousPeriodMinor'
+          : formatMoney(previousPeriodMinor, currencyCode, locale: 'ar_EG');
+      msgEn =
+          '$msgEn Previous period ($prevLabelEn): $prevValue across ${previousPeriodCount ?? 0} transaction(s).';
+      msgAr =
+          '$msgAr الفترة السابقة ($prevLabelAr): $prevValueAr عبر ${previousPeriodCount ?? 0} معاملة.';
+    }
 
     return AiExecutionResult(
       command: command,
@@ -403,7 +467,9 @@ abstract final class FinancialQueryExecutor {
         periodLabelAr: range.labelAr,
         spaceLabelEn: spaceLabel.en,
         spaceLabelAr: spaceLabel.ar,
-        totalMinor: totalTargetMinor,
+        totalMinor: command.metric == AiAggregateMetric.compare
+            ? displayMinor
+            : totalTargetMinor,
         count: metricTargets.length,
         averageMinor: avgMinor,
         maxMinor: maxMinor,
@@ -415,6 +481,9 @@ abstract final class FinancialQueryExecutor {
         accountBalances: const <AccountBalance>[],
         spaceSummaries: spaceSummaries,
         previousPeriodMinor: previousPeriodMinor,
+        previousPeriodLabelEn: previousPeriodLabelEn,
+        previousPeriodLabelAr: previousPeriodLabelAr,
+        previousPeriodCount: previousPeriodCount,
       ),
     );
   }
@@ -429,8 +498,7 @@ abstract final class FinancialQueryExecutor {
     required String currencyCode,
     required DateTime now,
   }) {
-    final range =
-        command.dateRange ?? BilingualParser.defaultMonthRange(now);
+    final range = command.dateRange ?? BilingualParser.defaultMonthRange(now);
     final spaceId = command.spaceId ?? 'all';
     final spaceLabel = _spaceLabels(spaceId, spaces);
     final sorted = _sortNewestFirst(transactions);
@@ -440,6 +508,9 @@ abstract final class FinancialQueryExecutor {
       filter: AiTransactionFilter(
         spaceId: spaceId,
         dateRange: range,
+        type: command.type,
+        accountId: command.accountId,
+        categoryId: command.categoryId,
       ),
       accounts: accounts,
       categories: categories,
@@ -490,7 +561,11 @@ abstract final class FinancialQueryExecutor {
     );
 
     final targetMonthKey = range.monthKey ?? monthKey(now);
-    final budgetProgress = command.includeBudgets
+    final hasFilters =
+        command.categoryId != null ||
+        command.accountId != null ||
+        command.type != null;
+    final budgetProgress = command.includeBudgets && !hasFilters
         ? FinanceService.budgetProgress(
             budgets: budgets,
             categories: categories,
@@ -502,15 +577,35 @@ abstract final class FinancialQueryExecutor {
 
     int? prevIncome;
     int? prevExpense;
-    if (command.includeComparison && range.monthKey != null) {
-      final prevMonth = shiftMonthKey(range.monthKey!, -1);
-      final prevTotals = FinanceService.monthTotals(
-        transactions,
-        spaceId: spaceId,
-        monthKey: prevMonth,
-      );
-      prevIncome = prevTotals.incomeMinor;
-      prevExpense = prevTotals.expenseMinor;
+    String? prevLabelEn;
+    String? prevLabelAr;
+    if (command.includeComparison) {
+      final prevRange =
+          command.comparisonDateRange ?? _previousDateRange(range);
+      if (prevRange != null) {
+        prevLabelEn = prevRange.labelEn;
+        prevLabelAr = prevRange.labelAr;
+        final prevMatched = filterTransactions(
+          transactions: sorted,
+          filter: AiTransactionFilter(
+            spaceId: spaceId,
+            dateRange: prevRange,
+            type: command.type,
+            accountId: command.accountId,
+            categoryId: command.categoryId,
+          ),
+          accounts: accounts,
+          categories: categories,
+        );
+        var pi = 0;
+        var pe = 0;
+        for (final txn in prevMatched) {
+          if (txn.type == TxnType.income) pi += txn.amountMinor;
+          if (txn.type == TxnType.expense) pe += txn.amountMinor;
+        }
+        prevIncome = pi;
+        prevExpense = pe;
+      }
     }
 
     final report = AiFinancialReport(
@@ -532,19 +627,43 @@ abstract final class FinancialQueryExecutor {
       transactions: matched,
       previousIncomeMinor: prevIncome,
       previousExpenseMinor: prevExpense,
+      previousPeriodLabelEn: prevLabelEn,
+      previousPeriodLabelAr: prevLabelAr,
     );
 
-    final netEn =
-        formatMoney(report.netMinor, currencyCode, locale: 'en_US');
-    final netAr =
-        formatMoney(report.netMinor, currencyCode, locale: 'ar_EG');
+    final netEn = formatMoney(report.netMinor, currencyCode, locale: 'en_US');
+    final netAr = formatMoney(report.netMinor, currencyCode, locale: 'ar_EG');
+    final filterCategory = command.categoryId == null
+        ? null
+        : categories.where((c) => c.id == command.categoryId).firstOrNull;
+    final filterAccount = command.accountId == null
+        ? null
+        : accounts.where((a) => a.id == command.accountId).firstOrNull;
+    final filterPartsEn = <String>[
+      if (command.type != null) command.type!.name,
+      if (filterCategory != null) filterCategory.nameEn,
+      if (filterAccount != null) filterAccount.nameEn,
+    ];
+    final filterPartsAr = <String>[
+      if (command.type == TxnType.income) 'الدخل',
+      if (command.type == TxnType.expense) 'المصروفات',
+      if (command.type == TxnType.transfer) 'التحويلات',
+      if (filterCategory != null) filterCategory.nameAr,
+      if (filterAccount != null) filterAccount.nameAr,
+    ];
+    final filterEn = filterPartsEn.isEmpty
+        ? ''
+        : ' filtered by ${filterPartsEn.join(' / ')}';
+    final filterAr = filterPartsAr.isEmpty
+        ? ''
+        : ' مصفى حسب ${filterPartsAr.join(' / ')}';
 
     return AiExecutionResult(
       command: command,
       messageEn:
-          'Generated ${spaceLabel.en} report for ${range.labelEn} (${matched.length} transactions, net $netEn).',
+          'Generated ${spaceLabel.en} report for ${range.labelEn}$filterEn (${matched.length} transactions, net $netEn).',
       messageAr:
-          'تم إنشاء تقرير ${spaceLabel.ar} لفترة ${range.labelAr} (${matched.length} معاملة، الصافي $netAr).',
+          'تم إنشاء تقرير ${spaceLabel.ar} لفترة ${range.labelAr}$filterAr (${matched.length} معاملة، الصافي $netAr).',
       payload: AiReportPayload(report: report),
     );
   }
@@ -552,10 +671,8 @@ abstract final class FinancialQueryExecutor {
   static AiExecutionResult _executeHelp(AiHelpCommand command) {
     return AiExecutionResult(
       command: command,
-      messageEn:
-          'I work 100% offline on your device. Try speaking or typing commands to add, remove, aggregate, or generate financial reports.',
-      messageAr:
-          'أعمل محلياً بالكامل دون إنترنت. جرّب التحدث أو كتابة أوامر للإضافة أو الحذف أو الاستعلام أو إنشاء التقارير المالية.',
+      messageEn: 'I work 100% offline on your device. Try speaking or typing commands to add, remove, aggregate, or generate financial reports.',
+      messageAr: 'أعمل محلياً بالكامل دون إنترنت. جرّب التحدث أو كتابة أوامر للإضافة أو الحذف أو الاستعلام أو إنشاء التقارير المالية.',
       payload: const AiHelpPayload(
         examplesEn: <String>[
           'Spent 150 on coffee for personal from cash',
@@ -588,70 +705,76 @@ abstract final class FinancialQueryExecutor {
     final categoriesById = <String, Category>{
       for (final c in categories) c.id: c,
     };
-    final accountsById = <String, Account>{
-      for (final a in accounts) a.id: a,
-    };
+    final accountsById = <String, Account>{for (final a in accounts) a.id: a};
     final noteQueryNorm = filter.noteQuery == null
         ? ''
         : BilingualParser.normalize(filter.noteQuery!);
 
-    return transactions.where((txn) {
-      if (filter.spaceId != null &&
-          filter.spaceId != 'all' &&
-          txn.spaceId != filter.spaceId) {
-        return false;
-      }
-      if (filter.type != null && txn.type != filter.type) {
-        return false;
-      }
-      if (filter.categoryId != null && txn.categoryId != filter.categoryId) {
-        return false;
-      }
-      if (filter.accountId != null &&
-          txn.accountId != filter.accountId &&
-          txn.toAccountId != filter.accountId) {
-        return false;
-      }
-      if (filter.dateRange != null &&
-          !filter.dateRange!.matchesDateKey(txn.dateKey)) {
-        return false;
-      }
-      if (filter.exactAmountMinor != null &&
-          txn.amountMinor != filter.exactAmountMinor) {
-        return false;
-      }
-      if (filter.minAmountMinor != null &&
-          txn.amountMinor < filter.minAmountMinor!) {
-        return false;
-      }
-      if (filter.maxAmountMinor != null &&
-          txn.amountMinor > filter.maxAmountMinor!) {
-        return false;
-      }
-      if (noteQueryNorm.isNotEmpty) {
-        final cat = categoriesById[txn.categoryId];
-        final acc = accountsById[txn.accountId];
-        final haystack = BilingualParser.normalize(<String>[
-          txn.note,
-          cat?.nameEn ?? '',
-          cat?.nameAr ?? '',
-          acc?.nameEn ?? '',
-          acc?.nameAr ?? '',
-        ].join(' '));
-        if (!haystack.contains(noteQueryNorm)) {
-          return false;
-        }
-      }
-      return true;
-    }).toList(growable: false);
+    return transactions
+        .where((txn) {
+          if (filter.spaceId != null &&
+              filter.spaceId != 'all' &&
+              txn.spaceId != filter.spaceId) {
+            return false;
+          }
+          if (filter.type != null && txn.type != filter.type) {
+            return false;
+          }
+          if (filter.categoryId != null &&
+              txn.categoryId != filter.categoryId) {
+            return false;
+          }
+          if (filter.accountId != null &&
+              txn.accountId != filter.accountId &&
+              txn.toAccountId != filter.accountId) {
+            return false;
+          }
+          if (filter.dateRange != null &&
+              !filter.dateRange!.matchesDateKey(txn.dateKey)) {
+            return false;
+          }
+          if (filter.exactAmountMinor != null &&
+              txn.amountMinor != filter.exactAmountMinor) {
+            return false;
+          }
+          if (filter.minAmountMinor != null &&
+              txn.amountMinor < filter.minAmountMinor!) {
+            return false;
+          }
+          if (filter.maxAmountMinor != null &&
+              txn.amountMinor > filter.maxAmountMinor!) {
+            return false;
+          }
+          if (noteQueryNorm.isNotEmpty) {
+            final cat = categoriesById[txn.categoryId];
+            final acc = accountsById[txn.accountId];
+            final haystack = BilingualParser.normalize(
+              <String>[
+                txn.note,
+                cat?.nameEn ?? '',
+                cat?.nameAr ?? '',
+                acc?.nameEn ?? '',
+                acc?.nameAr ?? '',
+              ].join(' '),
+            );
+            if (!haystack.contains(noteQueryNorm)) {
+              return false;
+            }
+          }
+          return true;
+        })
+        .toList(growable: false);
   }
 
   static List<Txn> _sortNewestFirst(List<Txn> transactions) {
-    return transactions.toList()
-      ..sort((a, b) {
-        final byDate = b.dateKey.compareTo(a.dateKey);
-        return byDate != 0 ? byDate : b.createdAt.compareTo(a.createdAt);
-      });
+    return transactions.toList()..sort((a, b) {
+      final byDate = b.dateKey.compareTo(a.dateKey);
+      return byDate != 0 ? byDate : b.createdAt.compareTo(a.createdAt);
+    });
+  }
+
+  static AiDateRange? _previousDateRange(AiDateRange range) {
+    return BilingualParser.previousRange(range);
   }
 
   static List<AiSpaceSummary> _computeSpaceSummaries({
@@ -659,28 +782,30 @@ abstract final class FinancialQueryExecutor {
     required List<Space> spaces,
     required AiDateRange range,
   }) {
-    return spaces.map((space) {
-      var income = 0;
-      var expense = 0;
-      var count = 0;
-      for (final txn in transactions) {
-        if (txn.spaceId != space.id || !range.matchesDateKey(txn.dateKey)) {
-          continue;
-        }
-        count++;
-        if (txn.type == TxnType.income) {
-          income += txn.amountMinor;
-        } else if (txn.type == TxnType.expense) {
-          expense += txn.amountMinor;
-        }
-      }
-      return AiSpaceSummary(
-        space: space,
-        incomeMinor: income,
-        expenseMinor: expense,
-        count: count,
-      );
-    }).toList(growable: false);
+    return spaces
+        .map((space) {
+          var income = 0;
+          var expense = 0;
+          var count = 0;
+          for (final txn in transactions) {
+            if (txn.spaceId != space.id || !range.matchesDateKey(txn.dateKey)) {
+              continue;
+            }
+            count++;
+            if (txn.type == TxnType.income) {
+              income += txn.amountMinor;
+            } else if (txn.type == TxnType.expense) {
+              expense += txn.amountMinor;
+            }
+          }
+          return AiSpaceSummary(
+            space: space,
+            incomeMinor: income,
+            expenseMinor: expense,
+            count: count,
+          );
+        })
+        .toList(growable: false);
   }
 
   static List<AiBreakdownItem> _buildBreakdown({
@@ -698,9 +823,8 @@ abstract final class FinancialQueryExecutor {
         AiGroupBy.category => txn.categoryId ?? 'uncategorized',
         AiGroupBy.space => txn.spaceId,
         AiGroupBy.account => txn.accountId,
-        AiGroupBy.month => txn.dateKey.length >= 7
-            ? txn.dateKey.substring(0, 7)
-            : txn.dateKey,
+        AiGroupBy.month =>
+          txn.dateKey.length >= 7 ? txn.dateKey.substring(0, 7) : txn.dateKey,
         AiGroupBy.day => txn.dateKey,
         AiGroupBy.none => txn.categoryId ?? 'uncategorized',
       };
@@ -711,12 +835,8 @@ abstract final class FinancialQueryExecutor {
     final categoriesById = <String, Category>{
       for (final c in categories) c.id: c,
     };
-    final accountsById = <String, Account>{
-      for (final a in accounts) a.id: a,
-    };
-    final spacesById = <String, Space>{
-      for (final s in spaces) s.id: s,
-    };
+    final accountsById = <String, Account>{for (final a in accounts) a.id: a};
+    final spacesById = <String, Space>{for (final s in spaces) s.id: s};
 
     final items = amounts.entries.map((entry) {
       final id = entry.key;
@@ -772,8 +892,7 @@ abstract final class FinancialQueryExecutor {
             iconKey: c?.iconKey,
           );
       }
-    }).toList()
-      ..sort((a, b) => b.amountMinor.compareTo(a.amountMinor));
+    }).toList()..sort((a, b) => b.amountMinor.compareTo(a.amountMinor));
 
     return items;
   }
@@ -804,7 +923,9 @@ abstract final class FinancialQueryExecutor {
     final period = report.localizedPeriod(locale);
     final space = report.localizedSpace(locale);
 
-    buf.writeln(isAr ? '# تقرير روفن المالي' : '# Rofin Financial Report');
+    buf.writeln(
+      isAr ? '# تقرير فهيم افندي المالي' : '# Fahim Afandi Financial Report',
+    );
     buf.writeln('${isAr ? 'الفترة' : 'Period'}: $period');
     buf.writeln('${isAr ? 'المساحة' : 'Space'}: $space');
     buf.writeln(
@@ -820,6 +941,30 @@ abstract final class FinancialQueryExecutor {
     buf.writeln(
       '- ${isAr ? 'الصافي' : 'Net Result'}: ${formatMoney(report.netMinor, report.currencyCode, locale: fmtLocale)}',
     );
+
+    if (report.previousIncomeMinor != null ||
+        report.previousExpenseMinor != null) {
+      final prevIncome = report.previousIncomeMinor ?? 0;
+      final prevExpense = report.previousExpenseMinor ?? 0;
+      final prevLabel =
+          report.localizedPreviousPeriod(locale) ??
+          (isAr ? 'الفترة السابقة' : 'Previous period');
+      buf.writeln('');
+      buf.writeln(
+        isAr
+            ? '## الفترة السابقة ($prevLabel)'
+            : '## Previous period ($prevLabel)',
+      );
+      buf.writeln(
+        '- ${isAr ? 'الدخل' : 'Income'}: ${formatMoney(prevIncome, report.currencyCode, locale: fmtLocale)}',
+      );
+      buf.writeln(
+        '- ${isAr ? 'المصروفات' : 'Expenses'}: ${formatMoney(prevExpense, report.currencyCode, locale: fmtLocale)}',
+      );
+      buf.writeln(
+        '- ${isAr ? 'الصافي' : 'Net'}: ${formatMoney(prevIncome - prevExpense, report.currencyCode, locale: fmtLocale)}',
+      );
+    }
 
     if (report.spaceSummaries.isNotEmpty && report.spaceId == 'all') {
       buf.writeln('');
@@ -838,7 +983,8 @@ abstract final class FinancialQueryExecutor {
       buf.writeln('');
       buf.writeln(isAr ? '## أعلى فئات الإنفاق' : '## Top Expense Categories');
       for (final cat in report.topExpenseCategories) {
-        final name = cat.category?.localizedName(locale) ??
+        final name =
+            cat.category?.localizedName(locale) ??
             (isAr ? 'بدون فئة' : 'Uncategorized');
         buf.writeln(
           '- $name: ${formatMoney(cat.amountMinor, report.currencyCode, locale: fmtLocale)}',

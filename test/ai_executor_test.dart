@@ -161,7 +161,7 @@ void main() {
     expect(report.spaceSummaries.length, 2);
 
     final markdown = FinancialQueryExecutor.formatReportText(report, locale: 'en');
-    expect(markdown, contains('Rofin Financial Report'));
+    expect(markdown, contains('Fahim Afandi Financial Report'));
     expect(markdown, contains('Personal'));
     expect(markdown, contains('Business'));
   });

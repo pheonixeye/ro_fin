@@ -73,8 +73,8 @@ abstract final class ModelCatalog {
       id: 'whisper_base',
       kind: ModelCatalogKind.whisper,
       name: 'Whisper Base',
-      descriptionEn: 'Balanced Arabic and English accuracy with modest memory use. Recommended for most phones.',
-      descriptionAr: 'توازن جيد بين دقة العربية والإنجليزية واستهلاك الذاكرة. موصى به لمعظم الهواتف.',
+      descriptionEn: 'Lighter and faster, but less accurate for Arabic speech. Use Whisper Small for better results.',
+      descriptionAr: 'أخف وأسرع لكنه أقل دقة في الكلام العربي. استخدم Whisper Small للحصول على نتائج أفضل.',
       sizeLabel: '~153 MB (int8)',
       languagesEn: 'Arabic, English + multilingual',
       languagesAr: 'العربية والإنجليزية ولغات أخرى',
@@ -85,7 +85,6 @@ abstract final class ModelCatalog {
         'base-decoder.int8.onnx',
         'base-tokens.txt',
       ],
-      recommended: true,
     ),
     ModelCatalogEntry(
       id: 'whisper_tiny',
@@ -108,9 +107,8 @@ abstract final class ModelCatalog {
       id: 'whisper_small',
       kind: ModelCatalogKind.whisper,
       name: 'Whisper Small',
-      descriptionEn: 'Highest speech accuracy, with a larger download and memory footprint.',
-      descriptionAr:
-          'أعلى دقة في التعرف على الكلام، مع حجم تنزيل واستهلاك ذاكرة أكبر.',
+      descriptionEn: 'Best offline Arabic accuracy in the curated list; larger download and memory use.',
+      descriptionAr: 'أفضل دقة للعربية دون اتصال ضمن القائمة المختارة؛ حجم تنزيل واستهلاك ذاكرة أكبر.',
       sizeLabel: '~358 MB (int8)',
       languagesEn: 'Arabic, English + multilingual',
       languagesAr: 'العربية والإنجليزية ولغات أخرى',
@@ -121,6 +119,7 @@ abstract final class ModelCatalog {
         'small-decoder.int8.onnx',
         'small-tokens.txt',
       ],
+      recommended: true,
     ),
     ModelCatalogEntry(
       id: 'sensevoice_int8',
