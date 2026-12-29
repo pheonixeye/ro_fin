@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'ai_models.dart';
 import 'assistant_settings.dart';
+import 'llm/runtime_platform.dart';
 
 class ModelDiscoveryResult {
   const ModelDiscoveryResult({
@@ -317,6 +318,9 @@ abstract final class LocalModelManager {
     required String sourcePath,
     required AssistantConfig current,
   }) async {
+    if (!isValidGgufModelFile(sourcePath)) {
+      throw StateError('Selected file is not a valid GGUF model');
+    }
     final destDir = await llmDirectory();
     if (await destDir.exists()) {
       for (final item in destDir.listSync()) {

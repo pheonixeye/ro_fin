@@ -1510,6 +1510,65 @@ class AppLocalizationsAr extends AppLocalizations {
   String get assistantPeriodBreakdown => 'تفصيل الفترة';
 
   @override
+  String get assistantLlmStatusInvalidModel =>
+      'ملف النموذج ليس ملف GGUF صالحاً؛ أرفق ملف GGUF صحيحاً.';
+
+  @override
+  String get assistantLlmStatusLowMemory =>
+      'الذاكرة المتاحة غير كافية لهذا النموذج؛ سيتم استخدام المحرك المدمج. أغلق تطبيقات أخرى أو أرفق نموذجاً أصغر.';
+
+  @override
+  String get assistantLlmStatusStorage =>
+      'المساحة الحرة غير كافية لهذا النموذج؛ وفّر مساحة أو أرفق نموذجاً أصغر.';
+
+  @override
+  String get assistantLlmInvalidFile => 'الملف المختار ليس ملف GGUF صالحاً.';
+
+  @override
+  String get assistantResourcesTitle => 'استهلاك الجهاز';
+
+  @override
+  String get assistantResourcesActive => 'نشط';
+
+  @override
+  String get assistantResourcesIdle => 'خامل';
+
+  @override
+  String get assistantResourcesCpu => 'المعالج';
+
+  @override
+  String get assistantResourcesRam => 'الذاكرة';
+
+  @override
+  String get assistantResourcesGpu => 'كرت الرسوم';
+
+  @override
+  String get assistantResourcesPeak => 'الأقصى';
+
+  @override
+  String get assistantResourcesSystem => 'النظام';
+
+  @override
+  String get assistantResourcesAvailable => 'متاح';
+
+  @override
+  String get assistantResourcesGpuCpuOnly => 'المعالج فقط';
+
+  @override
+  String assistantResourcesGpuLayers(String layers) {
+    return '$layers طبقات';
+  }
+
+  @override
+  String assistantResourcesLlmLast(String tps, String rss) {
+    return 'آخر تشغيل للنموذج: $tps رمز/ث · الذاكرة القصوى $rss م.ب';
+  }
+
+  @override
+  String get assistantLlmFallbackNlu =>
+      'النموذج المحلي غير متاح — يتم استخدام المحرك المدمج. اضغط لمراجعة الإعدادات.';
+
+  @override
   String get assistantMicPermissionDenied =>
       'يلزم إذن الميكروفون لاستخدام الأوامر الصوتية.';
 

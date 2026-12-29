@@ -9,6 +9,8 @@ import '../../core/ai/built_in_nlu_engine.dart';
 import '../../core/ai/financial_query_executor.dart';
 import '../../core/ai/local_ai_engine.dart';
 import '../../core/ai/llm/fllama_local_llm_runtime.dart';
+import '../../core/ai/llm/llm_capability.dart';
+import '../../core/ai/llm/local_llm_manager.dart';
 import '../../core/ai/llm/runtime_platform.dart';
 import '../../core/ai/local_llm_adapter.dart';
 import '../../core/ai/local_model_manager.dart';
@@ -16,6 +18,8 @@ import '../../core/ai/offline_voice_service.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/txn.dart';
 import '../../core/providers/app_providers.dart';
+
+export '../../core/ai/llm/llm_capability.dart' show LocalLlmAvailability;
 
 final assistantConfigRepositoryProvider = Provider<AssistantConfigRepository>((
   ref,
@@ -152,20 +156,40 @@ final voiceSttBackendProvider = Provider<VoiceSttBackend>((ref) {
   return backend;
 });
 
-enum LocalLlmAvailability {
-  disabledByBuild,
-  unsupportedDevice,
-  noModel,
-  missingModel,
-  ready,
-}
-
 class LlmDiagnosticsController extends Notifier<LlmRuntimeMetrics?> {
+  static const String metricsKey = 'assistant_llm_metrics';
+
   @override
-  LlmRuntimeMetrics? build() => null;
+  LlmRuntimeMetrics? build() {
+    try {
+      final raw = ref.read(databaseProvider).settingsBox.get(metricsKey);
+      if (raw is Map) {
+        return LlmRuntimeMetrics.fromMap(Map<String, dynamic>.from(raw));
+      }
+    } catch (_) {
+      // Tests and startup recovery can run without a persisted box.
+    }
+    return null;
+  }
 
   void record(LlmRuntimeMetrics metrics) {
     state = metrics;
+    try {
+      final box = ref.read(databaseProvider).settingsBox;
+      unawaited(
+        box.put(metricsKey, metrics.toMap()).then((_) {}, onError: (_) {}),
+      );
+    } catch (_) {
+      // Persistence is diagnostic-only; an unavailable box must not fail a query.
+    }
+  }
+
+  void clear() {
+    state = null;
+    try {
+      final box = ref.read(databaseProvider).settingsBox;
+      unawaited(box.delete(metricsKey).then((_) {}, onError: (_) {}));
+    } catch (_) {}
   }
 }
 
@@ -174,40 +198,53 @@ final llmDiagnosticsProvider =
       LlmDiagnosticsController.new,
     );
 
-final localLlmRuntimeProvider = Provider<LocalLlmRuntime>((ref) {
-  final modelPath = ref.watch(
-    assistantConfigProvider.select((config) => config.localLlmModelPath),
+final localLlmCapabilityProvider = Provider<LlmCapabilityInfo>((ref) {
+  final config = ref.watch(assistantConfigProvider);
+  final path = config.localLlmModelPath;
+  final exists = path.isNotEmpty && modelFileExists(path);
+  final bytes = exists ? modelFileSizeBytes(path) : null;
+  final valid = path.isNotEmpty && isValidGgufModelFile(path);
+  return evaluateLocalLlmCapability(
+    runtimeEnabledByBuild: kEnableFllamaRuntime,
+    nativeRuntimeSupported: isNativeLlmRuntimeSupported,
+    modelPath: path,
+    modelFileExists: exists,
+    validGgufFile: valid,
+    modelFileBytes: bytes,
+    availableMemoryBytes: availableSystemMemoryBytes(),
+    totalMemoryBytes: totalSystemMemoryBytes(),
+    hostAbiSupported: isSupportedHostAbi,
+    abiName: hostAbiName,
+    freeStorageBytes: exists ? freeStorageBytes(path) : null,
   );
+});
 
-  if (kEnableFllamaRuntime && modelPath.isNotEmpty) {
-    final runtime = FllamaLocalLlmRuntime(
-      modelPath: modelPath,
+final localLlmAvailabilityProvider = Provider<LocalLlmAvailability>(
+  (ref) => ref.watch(localLlmCapabilityProvider).status,
+);
+
+final localLlmManagerProvider = Provider<LocalLlmManager>((ref) {
+  final manager = LocalLlmManager();
+  ref.onDispose(manager.dispose);
+  return manager;
+});
+
+final localLlmRuntimeProvider = Provider<LocalLlmRuntime>((ref) {
+  final config = ref.watch(assistantConfigProvider);
+  final capability = ref.watch(localLlmCapabilityProvider);
+  final manager = ref.watch(localLlmManagerProvider);
+
+  if (capability.status == LocalLlmAvailability.ready) {
+    manager.configure(
+      modelPath: config.localLlmModelPath,
       onMetrics: (metrics) {
         ref.read(llmDiagnosticsProvider.notifier).record(metrics);
       },
     );
-    ref.onDispose(runtime.dispose);
-    return runtime;
+    return manager;
   }
-
-  return UnconfiguredLocalLlmRuntime(modelPath: modelPath);
-});
-
-final localLlmAvailabilityProvider = Provider<LocalLlmAvailability>((ref) {
-  if (!kEnableFllamaRuntime) {
-    return LocalLlmAvailability.disabledByBuild;
-  }
-  if (!isNativeLlmRuntimeSupported) {
-    return LocalLlmAvailability.unsupportedDevice;
-  }
-  final config = ref.watch(assistantConfigProvider);
-  if (config.localLlmModelPath.isEmpty) {
-    return LocalLlmAvailability.noModel;
-  }
-  if (!config.hasConfiguredLlmFile) {
-    return LocalLlmAvailability.missingModel;
-  }
-  return LocalLlmAvailability.ready;
+  manager.configure(modelPath: '', onMetrics: null);
+  return UnconfiguredLocalLlmRuntime(modelPath: config.localLlmModelPath);
 });
 
 final localAiEngineProvider = Provider<LocalAiEngine>((ref) {

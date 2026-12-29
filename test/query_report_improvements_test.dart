@@ -56,6 +56,9 @@ class _FakeLlmRuntime implements LocalLlmRuntime {
     lastPrompt = systemPrompt;
     return response;
   }
+
+  @override
+  void dispose() {}
 }
 
 void main() {

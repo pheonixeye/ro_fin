@@ -9,6 +9,7 @@ import '../../core/utils/l10n.dart';
 import '../../core/widgets/common.dart';
 import 'assistant_cards.dart';
 import 'assistant_controller.dart';
+import 'assistant_resource_monitor.dart';
 import 'assistant_settings_sheet.dart';
 
 class AssistantScreen extends ConsumerStatefulWidget {
@@ -84,6 +85,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     final theme = Theme.of(context);
     final state = ref.watch(assistantProvider);
     final config = ref.watch(assistantConfigProvider);
+    final llmAvailability = ref.watch(localLlmAvailabilityProvider);
     final activeSpaceId = ref.watch(activeSpaceIdProvider);
     final spaces = ref.watch(sortedSpacesProvider);
 
@@ -157,6 +159,60 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
       ),
       body: Column(
         children: <Widget>[
+          if (config.engineMode == AiEngineMode.hybridLocalLlm &&
+              llmAvailability != LocalLlmAvailability.ready)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+              child: Material(
+                color: theme.colorScheme.errorContainer.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  onTap: () => showAssistantSettingsSheet(context),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(
+                          Icons.warning_amber_rounded,
+                          size: 18,
+                          color: theme.colorScheme.error,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Text(
+                                l10n.assistantLlmFallbackNlu,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.onErrorContainer,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                assistantLlmAvailabilityLabel(
+                                  l10n,
+                                  llmAvailability,
+                                ),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.onErrorContainer
+                                      .withValues(alpha: 0.8),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           if (!config.hasConfiguredSttFiles)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -186,19 +242,31 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Text(
-                            l10n.assistantVoiceSetupHint,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Text(
+                                l10n.assistantVoiceSetupHint,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                l10n.assistantSetupVoice,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          l10n.assistantSetupVoice,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: theme.colorScheme.primary,
-                          ),
+                        const SizedBox(width: 6),
+                        Icon(
+                          Icons.chevron_right,
+                          size: 18,
+                          color: theme.colorScheme.primary,
                         ),
                       ],
                     ),
@@ -227,6 +295,10 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                       );
                     },
                   ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: const AssistantResourceMonitor(),
           ),
           _InputDock(
             controller: _inputController,

@@ -5,6 +5,7 @@ import '../../core/ai/offline_voice_service.dart';
 import '../../core/utils/l10n.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'assistant_controller.dart';
+import 'assistant_resource_monitor.dart';
 import 'assistant_screen.dart';
 import 'quick_assistant_controller.dart';
 
@@ -176,6 +177,8 @@ class _QuickAssistantOverlayState extends ConsumerState<QuickAssistantOverlay> {
                                     hasModel: hasModel,
                                     hasMessages: quickMessages.isNotEmpty,
                                   ),
+                                  const SizedBox(height: 10),
+                                  const AssistantResourceMonitor(compact: true),
                                   if (state.lastError != null) ...<Widget>[
                                     const SizedBox(height: 10),
                                     _QuickNotice(

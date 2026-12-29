@@ -185,6 +185,8 @@ class LlmRuntimeMetrics {
     this.rssAfterBytes,
     this.maxRssBytes,
     this.error,
+    this.gpuLayers = 0,
+    this.recordedAt,
   });
 
   /// Time until the first streamed token. On a cold run this includes the
@@ -199,6 +201,8 @@ class LlmRuntimeMetrics {
   final int? rssAfterBytes;
   final int? maxRssBytes;
   final String? error;
+  final int gpuLayers;
+  final DateTime? recordedAt;
 
   Map<String, Object?> toMap() => <String, Object?>{
     'timeToFirstTokenMs': timeToFirstToken?.inMilliseconds,
@@ -210,7 +214,61 @@ class LlmRuntimeMetrics {
     'rssAfterBytes': rssAfterBytes,
     'maxRssBytes': maxRssBytes,
     'error': error,
+    'gpuLayers': gpuLayers,
+    'recordedAt': recordedAt?.toIso8601String(),
   };
+
+  static LlmRuntimeMetrics? fromMap(Map<String, dynamic> map) {
+    int? readIntValue(String key) {
+      final value = map[key];
+      return value is num ? value.toInt() : null;
+    }
+
+    double? readDoubleValue(String key) {
+      final value = map[key];
+      return value is num ? value.toDouble() : null;
+    }
+
+    int? readMs(String key) => readIntValue(key);
+
+    final recordedRaw = map['recordedAt'];
+    final recordedAt = recordedRaw is String
+        ? DateTime.tryParse(recordedRaw)
+        : null;
+    final maxRss = readIntValue('maxRssBytes');
+    final rssBefore = readIntValue('rssBeforeBytes');
+    final rssAfter = readIntValue('rssAfterBytes');
+    final promptTokens = readIntValue('promptTokens');
+    final completionTokens = readIntValue('completionTokens');
+    final tps = readDoubleValue('tokensPerSecond');
+    final error = map['error'] is String ? map['error'] as String : null;
+    if (maxRss == null &&
+        rssBefore == null &&
+        rssAfter == null &&
+        promptTokens == null &&
+        completionTokens == null &&
+        tps == null &&
+        error == null) {
+      return null;
+    }
+    return LlmRuntimeMetrics(
+      timeToFirstToken: readMs('timeToFirstTokenMs') == null
+          ? null
+          : Duration(milliseconds: readMs('timeToFirstTokenMs')!),
+      totalTime: readMs('totalMs') == null
+          ? null
+          : Duration(milliseconds: readMs('totalMs')!),
+      promptTokens: promptTokens,
+      completionTokens: completionTokens,
+      tokensPerSecond: tps,
+      rssBeforeBytes: rssBefore,
+      rssAfterBytes: rssAfter,
+      maxRssBytes: maxRss,
+      error: error,
+      gpuLayers: readIntValue('gpuLayers') ?? 0,
+      recordedAt: recordedAt,
+    );
+  }
 
   @override
   String toString() => 'LlmRuntimeMetrics(${jsonEncode(toMap())})';
@@ -247,7 +305,7 @@ class FllamaLocalLlmRuntime implements LocalLlmRuntime {
   bool get isReady =>
       modelPath.isNotEmpty &&
       isNativeLlmRuntimeSupported &&
-      modelFileExists(modelPath);
+      isValidGgufModelFile(modelPath);
 
   @override
   String? get loadedModelPath => modelPath.isEmpty ? null : modelPath;
@@ -358,6 +416,8 @@ class FllamaLocalLlmRuntime implements LocalLlmRuntime {
         rssAfterBytes: currentRssBytes(),
         maxRssBytes: maxRssBytes(),
         error: errorText,
+        gpuLayers: options.numGpuLayers,
+        recordedAt: DateTime.now(),
       );
       _lastMetrics = metrics;
       onMetrics?.call(metrics);
@@ -378,6 +438,8 @@ class FllamaLocalLlmRuntime implements LocalLlmRuntime {
         rssAfterBytes: currentRssBytes(),
         maxRssBytes: maxRssBytes(),
         error: error.toString(),
+        gpuLayers: options.numGpuLayers,
+        recordedAt: DateTime.now(),
       );
       _lastMetrics = metrics;
       onMetrics?.call(metrics);
@@ -390,6 +452,7 @@ class FllamaLocalLlmRuntime implements LocalLlmRuntime {
   }
 
   /// Cancels a running request. Does not free the native model.
+  @override
   void dispose() {
     final id = _requestId;
     if (id != null) {

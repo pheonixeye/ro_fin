@@ -3,9 +3,9 @@
 - Updated: 2026-12-30
 - Base commit: `bcded94` (`master`) plus TinyASR integration changes
 - Status: core finance app complete; offline assistant, voice input, floating
-  quick assistant, and local-LLM runtime implemented. The 2026-12-27 fixes are
-  analyzer/test/build verified; device re-validation and model accuracy
-  benchmarking are still pending.
+  quick assistant, local-LLM runtime, and the Phase 2 lifecycle/capability gate
+  are implemented. Analyzer/tests/build are verified; device re-validation and
+  model accuracy benchmarking are still pending.
 - Purpose: one-page reference for the current structure, shipped features,
   commit history, known gaps, and the next step.
 
@@ -46,8 +46,11 @@ lib/
       tinyasr_ffi.dart         Dart FFI binding to bundled libtinyasr.so
       assistant_settings.dart  persisted assistant/STT/LLM configuration
       llm/
-        fllama_local_llm_runtime.dart  gated llama.cpp runtime
-        runtime_platform*.dart         platform capability gate
+        fllama_local_llm_runtime.dart  gated llama.cpp runtime + metrics
+        local_llm_manager.dart         one owner per process + single-flight queue
+        llm_capability.dart            RAM/ABI/storage gate + status enum
+        resource_sampler.dart          CPU/RSS/system-memory sampler
+        runtime_platform*.dart         platform probes, GGUF/ABI checks
     database/                  Hive CE, repositories, seed data
     models/                    immutable models and enums
     providers/                 Riverpod repositories, settings, derived data
@@ -110,6 +113,13 @@ current flat layout is intentional until the AI phases settle.
   day/week/month/quarter/year grouping with zero-filled period breakdowns and
   comparison/budget toggles. Query cards show exact period bounds; report cards
   show exact bounds and period breakdown rows; Markdown export includes both.
+- A live device-usage strip in the assistant screen and compact quick panel
+  shows process CPU, process RSS, and GPU offload status. It polls only while
+  active or expanded; expanding adds peak RSS, system memory, and last LLM
+  speed/RSS. GPU is reported truthfully as CPU-only when no layers are offloaded.
+- Hybrid mode with an unavailable model shows a visible fallback warning and
+  explains the reason (missing/invalid model, low memory, insufficient storage,
+  unsupported device/ABI, disabled by build).
 - Assistant state is in memory only; conversations are not persisted.
 
 ### Voice
@@ -136,6 +146,9 @@ current flat layout is intentional until the AI phases settle.
   external-application mode; Fahim Afandi itself has no `INTERNET` permission.
   The downloaded files are selected with the system picker and copied into
   app-private storage.
+- The STT worker isolate and model are released immediately after
+  transcription or cancellation, before the assistant may invoke the local LLM,
+  so STT and LLM models do not stay resident together.
 - No live transcript: the UI shows a waveform/timer, then the final text.
 - No audio or transcript is written to Hive or disk.
 - Android declares `RECORD_AUDIO`; no `INTERNET` permission.
@@ -180,16 +193,24 @@ current flat layout is intentional until the AI phases settle.
   and filters so a partially malformed output still queries the right period.
 - The llama.cpp runtime (`fllama_cpp` 1.4.0) is compiled in and enabled by
   default; disable it with `--dart-define=ROFIN_ENABLE_LLM_RUNTIME=false`.
-  Settings shows truthful runtime/availability status (`ready`, `no model`,
-  `missing file`, `unsupported device`, `disabled by build`) and last-run
-  metrics; every assistant reply shows whether it came from the Local LLM or
-  Built-in NLU. The prompt includes parsed requested/comparison dates, and
-  malformed JSON (prose wrapper, trailing commas, tolerant dates, extra/missing
-  optional query filters) is salvaged before falling back to NLU.
+  A single per-process `LocalLlmManager` owns the runtime, serializes inference
+  requests, disposes stale queued work, and recreates the runtime when the
+  model path changes. Import validates GGUF magic bytes and minimum size; a
+  pure capability gate checks native/ABI support, available-memory headroom,
+  and free storage before enabling hybrid escalation. Settings shows truthful
+  runtime/availability status (`ready`, no model, missing/invalid file,
+  unsupported device/ABI, low memory, insufficient storage, disabled by build)
+  and persisted last-run metrics; unavailable hybrid mode shows a visible
+  fallback warning, and every assistant reply shows whether it came from the
+  Local LLM or Built-in NLU. The prompt includes parsed requested/comparison
+  dates, and malformed JSON (prose wrapper, trailing commas, tolerant dates,
+  extra/missing optional query filters) is salvaged before falling back to NLU.
 - The user attaches a local `.gguf` file; the runtime constrains output with a
-  JSON schema and records TTFT, total time, tokens/second, and RSS.
-- The runtime has no unload API; the model stays resident for the process
-  lifetime. This is the main reason Phase 2 needs a memory/capability gate.
+  JSON schema and records TTFT, total time, tokens/second, GPU layers, and RSS.
+- The runtime has no unload API; once loaded the model stays resident for the
+  process lifetime. The manager cancels in-flight work and the capability gate
+  prevents loading when memory/storage/ABI checks fail, but full in-process
+  unload still needs a runtime fork or separate process.
 
 ## 4. Commit history
 
@@ -215,19 +236,21 @@ quick assistant (`72cb86d`, device fixes in `8e349eb`), and the Fahim Afandi
 branding/icon updates (`5f7cdc5`, `4dbe76e`). The 2026-12-27 commits
 cover the six device-test notes: auth-free quick assistant + reboot restore,
 voice capture improvements, responsive reports, visible truthful LLM status,
-and flexible date/comparison/report queries.
+and flexible date/comparison/report queries. Later commits added TinyASR
+(`1974c74`), deterministic period/report granularity (`cff3881`), and the
+Phase 2 lifecycle/capability gate plus assistant resource monitor.
 
 ## 5. Quality, builds, and verification
 
 | Check | State |
 | --- | --- |
 | `fvm flutter analyze` | Clean, verified 2026-12-30 |
-| Test suite | 124 passed, 2 skipped (opt-in LLM and native TinyASR smoke tests without models), verified 2026-12-30 |
+| Test suite | 136 passed, 2 skipped (opt-in LLM and native TinyASR smoke tests without models), verified 2026-12-30 |
 | LLM schema tests | Pass without a model |
 | LLM runtime smoke test | Skipped unless `ROFIN_LLM_MODEL_PATH` is supplied |
 | Release APK (fat) | `app-release.apk`, 185.8 MB, 3 ABIs, built 2026-12-08 |
-| Release APK (arm64) | `app-arm64-v8a-release.apk`, 74.5 MB, built 2026-12-30 — primary sideload artifact |
-| Release APK (armeabi-v7a) | `app-armeabi-v7a-release.apk`, 53.6 MB, built 2026-12-30 — Redmi 9C target |
+| Release APK (arm64) | `app-arm64-v8a-release.apk`, 74.6 MB, built 2026-12-30 — primary sideload artifact |
+| Release APK (armeabi-v7a) | `app-armeabi-v7a-release.apk`, 53.7 MB, built 2026-12-30 — Redmi 9C target |
 | APK permissions | `USE_BIOMETRIC`, `RECORD_AUDIO`, `USE_FINGERPRINT`, `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `RECEIVE_BOOT_COMPLETED`; **no `INTERNET`**; model links use an external-browser intent |
 | 16 KB alignment | `zipalign -c -P 16` passes; arm64 ELF `LOAD` segments are `0x4000` |
 | APK signing | Debug key (`versionName 0.1.0`, `targetSdk 36`) — fine for personal sideload |
@@ -250,16 +273,16 @@ and flexible date/comparison/report queries.
 
 ### AI lifecycle and memory
 
-- No stable `LocalLlmManager`; the provider recreates the runtime when the model
-  path changes (single-flight `_inFlight` guard exists per runtime instance).
-- No RAM/ABI/storage capability gate; settings explains `ready` vs missing/
-  unsupported/disabled states but does not yet block below a memory floor.
-- The STT worker stays resident after transcription and can compete with the
-  LLM on a 3 GB phone.
+- `LocalLlmManager`, the RAM/ABI/storage capability gate, GGUF validation, STT
+  worker release after transcription/cancel, persisted last-run metrics, and
+  the live CPU/RAM/GPU usage component are implemented and unit/widget tested.
 - `fllama` 1.4.0 has no model unload; "idle unload" is not implementable
-  in-process without a fork or a separate process.
-- Device re-validation is needed for voice `voiceRecognition` capture, TinyASR
-  model import/transcription and latency/RAM, the auth-free quick panel, boot
+  in-process without a fork or a separate process. Recreating after a model
+  path change disposes/cancels the old runtime but relies on native memory
+  being reclaimed by the loader.
+- Device re-validation is needed for live resource readings, voice
+  `voiceRecognition` capture, TinyASR model import/transcription and
+  latency/RAM, low-memory fallback behavior, the auth-free quick panel, boot
   receiver restore, and LFM/Qwen inference on the Redmi 9C (armeabi-v7a).
 
 ### Product and distribution
@@ -271,8 +294,8 @@ and flexible date/comparison/report queries.
 - Model distribution (bundle vs import vs asset pack), APK size, ABI gating,
   and the LFM/Qwen license choice are unresolved.
 - The fat APK is large because it contains arm64-v8a, armeabi-v7a, and x86_64.
-  Use `--split-per-abi`; the 2026-12-30 split APKs are 74.5 MB (arm64-v8a),
-  53.6 MB (armeabi-v7a), and 74.9 MB (x86_64).
+  Use `--split-per-abi`; the 2026-12-30 split APKs are 74.6 MB (arm64-v8a),
+  53.7 MB (armeabi-v7a), and 75.0 MB (x86_64).
   `libonnxruntime.so` and the llama/ggml libraries dominate the size.
 - The release APK is debug-signed; a personal sideload is fine, but configure a
   keystore before distributing it.
@@ -287,18 +310,20 @@ and flexible date/comparison/report queries.
 
 ## 7. Recommended next step
 
-**Do Phase 1.5 (prompt correctness) before Phase 2 (lifecycle).** The runtime
-is mechanically sound; the current blocker is semantic accuracy. Concretely:
+**Run model-assisted verification and Phase 3 evaluation.** The prompt/parser,
+flexible queries, and Phase 2 lifecycle/capability work are implemented; the
+remaining blockers are real-model evaluation and physical-device validation.
+Concretely:
 
-1. Replace the full-catalog prompt with a compact, pre-filtered catalog and
-   few-shot Arabic/English examples.
-2. Require IDs to come from the provided lists; reject free-form IDs in the
-   parser.
-3. Re-run `test/llm_runtime_smoke_test.dart` with LFM2.5-350M Q4 and compare
-   cold/warm TTFT, tokens/second, and RSS against the Phase 1 baseline.
-4. Then run the on-device spike on an arm64 3 GB Android device.
-5. Only after that add the stable manager, RAM/ABI gate, STT worker release,
-   and truthful availability states.
+1. Bring up LFM2.5-350M Q4_0 and Qwen3-0.6B Q4_K_M and run the opt-in smoke
+   test; record cold/warm TTFT, tokens/second, peak RSS, and prompt tokens.
+2. Build the Phase 3 golden set and compare deterministic NLU vs LFM vs Qwen.
+3. Install the split APKs on the Redmi 9C and re-validate live CPU/RAM
+   readings, low-memory/insufficient-storage fallback, STT worker release,
+   voice capture, TinyASR import/transcription, auth-free quick panel, boot
+   restore, and report layouts at 720x1600.
+4. Then complete Phase 4 distribution/signing decisions based on measured
+   model size, memory, and accuracy.
 
 The detailed phase plan, acceptance gates, and open decisions are in
 `docs/ref/ai-completion-plan.ref`.

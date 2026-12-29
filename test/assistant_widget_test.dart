@@ -23,6 +23,7 @@ import 'package:rofin/core/services/floating_assistant_service.dart';
 import 'package:rofin/core/theme/app_theme.dart';
 import 'package:rofin/core/utils/date_utils.dart';
 import 'package:rofin/features/assistant/assistant_controller.dart';
+import 'package:rofin/features/assistant/assistant_resource_monitor.dart';
 import 'package:rofin/features/assistant/assistant_screen.dart';
 import 'package:rofin/features/assistant/quick_assistant_host.dart';
 import 'package:rofin/features/lock/lock_screen.dart';
@@ -411,6 +412,55 @@ void main() {
       isTrue,
     );
     expect(find.text('Confirm & save'), findsOneWidget);
+  });
+
+  testWidgets('hybrid mode warns when the local LLM is unavailable', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(
+        voiceBackend: _FakeVoiceBackend(''),
+        configOverride: const AssistantConfig(
+          engineMode: AiEngineMode.hybridLocalLlm,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    const warning =
+        'Local LLM unavailable — using built-in NLU. Tap to check settings.';
+    expect(find.text(warning), findsOneWidget);
+
+    await tester.tap(find.text(warning));
+    await tester.pumpAndSettle();
+    expect(find.text('Local AI & Voice Models'), findsOneWidget);
+  });
+
+  testWidgets('assistant shows device usage monitor and expands details', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(buildApp(voiceBackend: _FakeVoiceBackend('')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AssistantResourceMonitor), findsOneWidget);
+    expect(find.text('Device usage'), findsOneWidget);
+    expect(find.text('CPU only'), findsOneWidget);
+
+    final toggle = find.byKey(const ValueKey('assistant-resources-toggle'));
+    expect(toggle, findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pump();
+    expect(find.textContaining('Peak:'), findsOneWidget);
+    expect(find.textContaining('System:'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(toggle);
+    await tester.pump();
   });
 
   testWidgets(

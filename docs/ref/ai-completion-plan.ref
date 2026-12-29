@@ -5,10 +5,10 @@
   accounts, or network dependencies.
 - Current state: text commands, deterministic NLU with flexible periods/
   comparisons/report filters, write preview/confirm/undo, offline STT, floating
-  quick assistant (auth-free, reboot-restored), and the local-LLM runtime
-  (enabled by default when a GGUF model is attached) are implemented.
-  Model-accuracy evaluation, the Phase 2 lifecycle gates, and physical-device
-  re-validation remain.
+  quick assistant (auth-free, reboot-restored), the local-LLM runtime (enabled
+  by default when a valid GGUF model is attached), and the Phase 2
+  lifecycle/capability gate plus live resource monitor are implemented.
+  Model-accuracy evaluation and physical-device re-validation remain.
 
 ## 1. Goal and non-goals
 
@@ -35,10 +35,11 @@ Non-goals:
 | Voice capture | 16 kHz PCM via `record` on Android `voiceRecognition` source, raw PCM (no AGC/NS/AEC), quiet-sample normalization | `offline_voice_service.dart` |
 | Offline STT | `sherpa_onnx` and TinyASR (Rust FFI) worker isolates; Whisper / SenseVoice / Paraformer + TinyASR Arabic/English INT4; TinyASR ~30 MB model, bundled VAD; Whisper Small remains heavier high-accuracy option | `offline_voice_service.dart`, `tinyasr_ffi.dart`, `model_catalog.dart`, `android/app/src/main/jniLibs/` |
 | Model import | Copy to app documents; curated download-page links open in the system browser; no `INTERNET` permission | `local_model_manager.dart`, `model_catalog.dart`, `external_link_service.dart` |
-| Optional LLM | `fllama_cpp` 1.4.0, schema-constrained JSON, JSON salvage + deterministic date/filter merge, truthful status/last metrics, engine-source badge; enabled by default when model attached | `lib/core/ai/llm/`, `local_llm_adapter.dart`, `assistant_settings_sheet.dart`, `assistant_screen.dart` |
+| Optional LLM | `fllama_cpp` 1.4.0, schema-constrained JSON, JSON salvage + deterministic date/filter merge, `LocalLlmManager` single-flight owner, RAM/ABI/storage capability gate + GGUF validation, STT release after transcription, truthful status/fallback warning/persisted metrics, engine-source badge; enabled when a valid model is attached | `lib/core/ai/llm/`, `local_llm_adapter.dart`, `assistant_settings_sheet.dart`, `assistant_screen.dart`, `assistant_resource_monitor.dart` |
+| Resource monitor | Live process CPU %, process RSS, GPU-offload status (`CPU only` when 0 layers), expanded peak RSS/system memory/last-LLM speed; polls only while active/expanded; shown in main assistant and compact quick panel | `resource_sampler.dart`, `assistant_resource_monitor.dart` |
 | Floating assistant | Android overlay bubble + translucent quick panel; toggle in settings; skips app lock prompt; natively persisted and restored on boot/app update; writes still confirmed | `FloatingAssistantService.kt`, `FloatingAssistantBootReceiver.kt`, `MainActivity.kt`, `quick_assistant_host.dart`, `quick_assistant_overlay.dart` |
 | Reports UI | Aggregate/report cards wrap on narrow screens; previous-period values/labels; report screen chart/category rows responsive | `assistant_cards.dart`, `reports_screen.dart` |
-| Tests | 124 passed, 2 skipped (opt-in LLM + native TinyASR smoke without models), 2026-12-30: NLU, executor, schema, flexible queries, period/prompt/merge fixes, granular report breakdowns, quick auth/boot-adjacent UI flows, narrow layouts, TinyASR config/import/FFI | `test/` |
+| Tests | 136 passed, 2 skipped (opt-in LLM + native TinyASR smoke without models), 2026-12-30: NLU, executor, schema, flexible queries, period/prompt/merge fixes, granular report breakdowns, LLM manager/capability/sampler/GGUF validation, resource monitor + fallback warning UI, quick auth/boot-adjacent UI flows, narrow layouts, TinyASR config/import/FFI | `test/` |
 
 Important: the default engine is deterministic NLU. The local LLM is an
 optional escalation path, not the product's only parser.
@@ -92,6 +93,12 @@ Done and covered by analyzer/tests/release build:
   default note, deterministic amount-bound parsing, report note/amount filters
   from LLM, week/quarter/year groupings, and zero-filled report period
   breakdowns with exact date bounds in cards and Markdown export.
+- Phase 2 lifecycle implementation: `LocalLlmManager` (one process runtime,
+  single-flight queue, path-change disposal/stale-drop), RAM/ABI/free-storage
+  capability gate with GGUF magic/size validation, STT worker release after
+  transcription/cancel, persisted last-run metrics, truthful statuses and
+  visible hybrid fallback warning, plus a live CPU/RAM/GPU usage component in
+  the assistant screen and quick panel.
 - Flexibly expanded query/date/comparison/report support and responsive
   aggregate/report cards with previous-period display.
 - Local LLM enabled by default when a `.gguf` model is attached; truthful
@@ -104,10 +111,10 @@ Done and covered by analyzer/tests/release build:
 Still pending:
 
 - Fresh opt-in LLM smoke test with an actual GGUF model and physical-device
-  re-validation of the 2026-12-27 changes plus TinyASR audio capture/import on
-  the Redmi 9C (Android 10).
-- Phase 2 `LocalLlmManager`, RAM/ABI/storage capability gate, STT worker
-  release/idle handling, and measured LLM latency/RSS.
+  re-validation of the lifecycle/resource-monitor work on the Redmi 9C
+  (Android 10), including low-memory/insufficient-storage fallback and TinyASR
+  audio capture/import.
+- Measured LLM latency/RSS on real hardware (metrics capture is implemented).
 - Phase 3 golden evaluation set and Phase 4 distribution/signing decisions.
 
 ## 4. Completion phases
@@ -137,6 +144,12 @@ Exit criteria:
 - Prompt token count reduced from the ~785-token baseline.
 
 ### Phase 2 — lifecycle and capability (3–5 days)
+
+Status (2026-12-30): implemented and covered by analyzer/tests; device
+validation still pending. The STT worker is loaded only for transcription and
+released immediately afterward/on cancel, so no separate idle timer is needed.
+The live resource monitor also covers CPU/RAM/GPU visibility while using the
+assistant.
 
 Tasks:
 
@@ -239,13 +252,14 @@ Tasks:
 
 ## 6. Immediate next step
 
-The prompt/parser and flexible-query work is implemented; the next blocker is
-model-assisted verification, then the Phase 2 lifecycle gates.
+The prompt/parser, flexible-query work, and Phase 2 lifecycle/capability gates
+are implemented; the next blocker is model-assisted verification and
+physical-device validation.
 
 Concrete sequence:
 
-1. Run `fvm flutter analyze` and `fvm flutter test` (currently 98 passed,
-   1 skipped).
+1. Run `fvm flutter analyze` and `fvm flutter test` (currently 136 passed,
+   2 skipped).
 2. Attach LFM2.5-350M Q4_0 or Qwen3-0.6B Q4_K_M and run the opt-in smoke test:
 
    ```sh
@@ -257,11 +271,13 @@ Concrete sequence:
 3. Record prompt tokens, TTFT, tokens/second, RSS, and check `received 5000
    salary today` plus the Arabic/English golden prompts.
 4. Install the armeabi-v7a/arm64 release on the Redmi 9C and re-validate:
-   auth-free cold quick panel, boot restore, `voiceRecognition` capture with
-   Whisper Base/Small, report layouts at 720x1600, and truthful LLM status/
-   metrics when no model, unsupported, ready, and after a run.
-5. Only then implement `LocalLlmManager`, the capability gate, and STT worker
-   release.
+   live CPU/RAM/GPU resource monitor, low-memory/insufficient-storage/invalid
+   model fallback, STT worker release between commands, auth-free cold quick
+   panel, boot restore, `voiceRecognition` capture with Whisper Base/Small and
+   TinyASR, report layouts at 720x1600, and LLM status/metrics when no model,
+   unsupported, ready, and after a run.
+5. Build the Phase 3 golden evaluation set and compare NLU vs LFM vs Qwen before
+   Phase 4 distribution/signing decisions.
 
 ## 7. Open decisions
 
@@ -271,7 +287,7 @@ Concrete sequence:
 | LLM license | LFM Open License v1.0 / Apache-2.0 Qwen3 | Prefer Apache-2.0 unless LFM accuracy is clearly better |
 | STT model | Whisper small int8 / base int8 / tiny | Whisper Small recommended for Arabic accuracy; use Base only for low memory and confirm with the golden set |
 | LLM model | LFM2.5-350M / Qwen3-0.6B | Golden-set results and 3 GB memory decide |
-| Hybrid default | Off / on when ready | Runtime is enabled by default when a model is attached + Hybrid selected; keep status truthful until the capability gate lands |
+| Hybrid default | Off / on when ready | Runtime is enabled by default when a valid model is attached + Hybrid selected; capability gate and fallback warning keep status truthful |
 | Conversation history | Memory only / persisted | Keep memory only for v1 |
 
 ## 8. Definition of done

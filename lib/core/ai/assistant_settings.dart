@@ -4,6 +4,7 @@ import 'package:hive_ce/hive.dart';
 
 import '../utils/map_utils.dart';
 import 'ai_models.dart';
+import 'llm/runtime_platform.dart';
 
 enum OfflineSttModelType {
   whisper('whisper'),
@@ -71,7 +72,7 @@ class AssistantConfig {
   }
 
   bool get hasConfiguredLlmFile =>
-      localLlmModelPath.isNotEmpty && File(localLlmModelPath).existsSync();
+      localLlmModelPath.isNotEmpty && isValidGgufModelFile(localLlmModelPath);
 
   String get sttSignature => [
     sttModelType.code,

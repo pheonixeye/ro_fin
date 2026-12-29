@@ -64,6 +64,9 @@ class _FakeLlmRuntime implements LocalLlmRuntime {
     called = true;
     return response;
   }
+
+  @override
+  void dispose() {}
 }
 
 void main() {

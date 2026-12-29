@@ -1518,6 +1518,66 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantPeriodBreakdown => 'Period breakdown';
 
   @override
+  String get assistantLlmStatusInvalidModel =>
+      'Model file is not a valid GGUF model; attach a valid GGUF file.';
+
+  @override
+  String get assistantLlmStatusLowMemory =>
+      'Not enough free memory for this model; using built-in NLU. Close other apps or attach a smaller model.';
+
+  @override
+  String get assistantLlmStatusStorage =>
+      'Not enough free storage for this model; free space or attach a smaller model.';
+
+  @override
+  String get assistantLlmInvalidFile =>
+      'Selected file is not a valid GGUF model.';
+
+  @override
+  String get assistantResourcesTitle => 'Device usage';
+
+  @override
+  String get assistantResourcesActive => 'Active';
+
+  @override
+  String get assistantResourcesIdle => 'Idle';
+
+  @override
+  String get assistantResourcesCpu => 'CPU';
+
+  @override
+  String get assistantResourcesRam => 'RAM';
+
+  @override
+  String get assistantResourcesGpu => 'GPU';
+
+  @override
+  String get assistantResourcesPeak => 'Peak';
+
+  @override
+  String get assistantResourcesSystem => 'System';
+
+  @override
+  String get assistantResourcesAvailable => 'available';
+
+  @override
+  String get assistantResourcesGpuCpuOnly => 'CPU only';
+
+  @override
+  String assistantResourcesGpuLayers(String layers) {
+    return '$layers layers';
+  }
+
+  @override
+  String assistantResourcesLlmLast(String tps, String rss) {
+    return 'Last LLM: $tps tok/s · peak $rss MB';
+  }
+
+  @override
+  String get assistantLlmFallbackNlu =>
+      'Local LLM unavailable — using built-in NLU. Tap to check settings.';
+
+  @override
   String get assistantMicPermissionDenied =>
       'Microphone permission is required for voice commands.';
 

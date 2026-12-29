@@ -185,12 +185,17 @@ class SherpaOnnxVoiceBackend implements VoiceSttBackend {
         VoiceSttErrorCode.transcriptionFailed,
         error.toString(),
       );
+    } finally {
+      // Release the STT model before the assistant invokes the local LLM;
+      // this keeps peak RAM lower on 2–3 GB phones.
+      await _releaseWorker();
     }
   }
 
   @override
   Future<void> cancelRecording() async {
     await _cleanupRecordingSubscriptions();
+    await _releaseWorker();
     _pcmBuffer = null;
     _startedAt = null;
     try {

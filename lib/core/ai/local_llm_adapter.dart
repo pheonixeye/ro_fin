@@ -23,6 +23,9 @@ abstract class LocalLlmRuntime {
     required String systemPrompt,
     required String userInput,
   });
+
+  /// Cancels in-flight work and releases runtime resources.
+  void dispose();
 }
 
 /// Default no-op local LLM runtime when no external `.gguf`/`.tflite` runtime
@@ -45,6 +48,9 @@ class UnconfiguredLocalLlmRuntime implements LocalLlmRuntime {
   }) async {
     return null;
   }
+
+  @override
+  void dispose() {}
 }
 
 /// Builds constrained local prompts and validates JSON outputs from an on-device

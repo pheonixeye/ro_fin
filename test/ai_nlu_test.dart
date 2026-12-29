@@ -27,6 +27,9 @@ class _FakeLocalLlmRuntime implements LocalLlmRuntime {
     called = true;
     return response;
   }
+
+  @override
+  void dispose() {}
 }
 
 AiContext _context({

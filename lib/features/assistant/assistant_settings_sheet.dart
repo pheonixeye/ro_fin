@@ -14,7 +14,26 @@ import '../../core/services/floating_assistant_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/widgets/common.dart';
+import '../../l10n/generated/app_localizations.dart';
 import 'assistant_controller.dart';
+
+String assistantLlmAvailabilityLabel(
+  AppLocalizations l10n,
+  LocalLlmAvailability status,
+) {
+  return switch (status) {
+    LocalLlmAvailability.ready => l10n.assistantLlmStatusReady,
+    LocalLlmAvailability.disabledByBuild =>
+      l10n.assistantLlmStatusDisabledByBuild,
+    LocalLlmAvailability.unsupportedDevice =>
+      l10n.assistantLlmStatusUnsupported,
+    LocalLlmAvailability.missingModel => l10n.assistantLlmStatusMissing,
+    LocalLlmAvailability.invalidModel => l10n.assistantLlmStatusInvalidModel,
+    LocalLlmAvailability.lowMemory => l10n.assistantLlmStatusLowMemory,
+    LocalLlmAvailability.insufficientStorage => l10n.assistantLlmStatusStorage,
+    LocalLlmAvailability.noModel => l10n.assistantLlmNotAttached,
+  };
+}
 
 Future<void> showAssistantSettingsSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -159,7 +178,12 @@ class _AssistantSettingsSheetState
       }
       await ref.read(assistantConfigProvider.notifier).importLocalLlmFile(path);
       if (mounted) {
+        ref.read(llmDiagnosticsProvider.notifier).clear();
         showAppSnack(context, l10n.assistantLlmAttached);
+      }
+    } catch (_) {
+      if (mounted) {
+        showAppSnack(context, l10n.assistantLlmInvalidFile);
       }
     } finally {
       if (mounted) {
@@ -294,18 +318,7 @@ class _AssistantSettingsSheetState
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    switch (llmAvailability) {
-                      LocalLlmAvailability.ready =>
-                        l10n.assistantLlmStatusReady,
-                      LocalLlmAvailability.disabledByBuild =>
-                        l10n.assistantLlmStatusDisabledByBuild,
-                      LocalLlmAvailability.unsupportedDevice =>
-                        l10n.assistantLlmStatusUnsupported,
-                      LocalLlmAvailability.missingModel =>
-                        l10n.assistantLlmStatusMissing,
-                      LocalLlmAvailability.noModel =>
-                        l10n.assistantLlmNotAttached,
-                    },
+                    assistantLlmAvailabilityLabel(l10n, llmAvailability),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: llmAvailability == LocalLlmAvailability.ready
                           ? AppColors.incomeFor(theme.brightness)
@@ -353,7 +366,14 @@ class _AssistantSettingsSheetState
                         const SizedBox(width: 8),
                         IconButton(
                           tooltip: l10n.clear,
-                          onPressed: _busy ? null : notifier.clearLlmModel,
+                          onPressed: _busy
+                              ? null
+                              : () async {
+                                  await notifier.clearLlmModel();
+                                  ref
+                                      .read(llmDiagnosticsProvider.notifier)
+                                      .clear();
+                                },
                           icon: const Icon(Icons.delete_outline),
                         ),
                       ],

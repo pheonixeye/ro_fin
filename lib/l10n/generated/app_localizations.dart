@@ -2797,6 +2797,108 @@ abstract class AppLocalizations {
   /// **'Period breakdown'**
   String get assistantPeriodBreakdown;
 
+  /// No description provided for @assistantLlmStatusInvalidModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model file is not a valid GGUF model; attach a valid GGUF file.'**
+  String get assistantLlmStatusInvalidModel;
+
+  /// No description provided for @assistantLlmStatusLowMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough free memory for this model; using built-in NLU. Close other apps or attach a smaller model.'**
+  String get assistantLlmStatusLowMemory;
+
+  /// No description provided for @assistantLlmStatusStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough free storage for this model; free space or attach a smaller model.'**
+  String get assistantLlmStatusStorage;
+
+  /// No description provided for @assistantLlmInvalidFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected file is not a valid GGUF model.'**
+  String get assistantLlmInvalidFile;
+
+  /// No description provided for @assistantResourcesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device usage'**
+  String get assistantResourcesTitle;
+
+  /// No description provided for @assistantResourcesActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get assistantResourcesActive;
+
+  /// No description provided for @assistantResourcesIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle'**
+  String get assistantResourcesIdle;
+
+  /// No description provided for @assistantResourcesCpu.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU'**
+  String get assistantResourcesCpu;
+
+  /// No description provided for @assistantResourcesRam.
+  ///
+  /// In en, this message translates to:
+  /// **'RAM'**
+  String get assistantResourcesRam;
+
+  /// No description provided for @assistantResourcesGpu.
+  ///
+  /// In en, this message translates to:
+  /// **'GPU'**
+  String get assistantResourcesGpu;
+
+  /// No description provided for @assistantResourcesPeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak'**
+  String get assistantResourcesPeak;
+
+  /// No description provided for @assistantResourcesSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get assistantResourcesSystem;
+
+  /// No description provided for @assistantResourcesAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'available'**
+  String get assistantResourcesAvailable;
+
+  /// No description provided for @assistantResourcesGpuCpuOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU only'**
+  String get assistantResourcesGpuCpuOnly;
+
+  /// No description provided for @assistantResourcesGpuLayers.
+  ///
+  /// In en, this message translates to:
+  /// **'{layers} layers'**
+  String assistantResourcesGpuLayers(String layers);
+
+  /// No description provided for @assistantResourcesLlmLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last LLM: {tps} tok/s · peak {rss} MB'**
+  String assistantResourcesLlmLast(String tps, String rss);
+
+  /// No description provided for @assistantLlmFallbackNlu.
+  ///
+  /// In en, this message translates to:
+  /// **'Local LLM unavailable — using built-in NLU. Tap to check settings.'**
+  String get assistantLlmFallbackNlu;
+
   /// No description provided for @assistantMicPermissionDenied.
   ///
   /// In en, this message translates to:

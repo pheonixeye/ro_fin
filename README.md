@@ -232,11 +232,11 @@ fvm flutter test
 The test suite covers money/date/currency helpers, balance and budget math,
 backup encryption round-trips, Arabic/English assistant NLU parsing, the
 assistant query executor (adds, deletes, aggregates, reports), an assistant
-widget flow with a fake voice backend, LLM schema validation, and a smoke test
-of the app shell.
+widget flow with a fake voice backend, LLM schema validation, local-LLM
+lifecycle/capability/resource-sampler tests, and a smoke test of the app shell.
 
 Latest local checks (2026-12-30): `fvm flutter analyze` is clean and the test
-suite reports 124 passed, 2 skipped (the opt-in LLM and native TinyASR smoke
+suite reports 136 passed, 2 skipped (the opt-in LLM and native TinyASR smoke
 tests need model files). The runtime smoke tests are opt-in because they need
 local model files:
 
@@ -260,7 +260,7 @@ lib/
   router/                  go_router graph and onboarding redirect
   core/
     ai/                    offline NLU, query executor, local models, voice STT
-    ai/llm/                gated fllama runtime, schema, capability gate
+    ai/llm/                gated fllama runtime, schema, manager, capability gate
     database/              Hive CE setup, repositories, seed data
     models/                immutable models and enums
     providers/             Riverpod repositories, settings, derived data
@@ -292,15 +292,28 @@ lib/
   `tool/build_tinyasr_android.sh`.
 - The local LLM runtime is compiled in and enabled by default when a `.gguf`
   model is attached and Hybrid mode is selected. Build with
-  `ROFIN_ENABLE_LLM_RUNTIME=false` to disable it. Settings shows the truthful
-  runtime status (`ready`, no model, missing file, unsupported, disabled by
-  build) plus the last run metrics, and every assistant reply shows whether it
-  came from the Local LLM or Built-in NLU. Hybrid mode escalates queries and
-  reports to the model only after deterministic parsing, keeps deterministic
-  dates, filters, and intent authoritative, resolves canonical period
-  codes, salvages common malformed JSON, and falls back to NLU if the output is
-  unusable. Missing periods are no longer silently replaced with a month in the
-  prompt or JSON parser; the executor marks an assumed current month explicitly.
+  `ROFIN_ENABLE_LLM_RUNTIME=false` to disable it. A single per-process
+  `LocalLlmManager` owns the runtime, serializes requests, and disposes/recreates
+  it when the model path changes. Import validates the GGUF header and minimum
+  size, and a capability gate checks RAM headroom, ABI support, and free
+  storage before hybrid escalation; an unavailable model shows a visible
+  fallback banner and replies come from the built-in NLU. Settings shows the
+  truthful runtime status (`ready`, no model, missing/invalid file, unsupported,
+  low memory, insufficient storage, disabled by build) plus the persisted last
+  run metrics, and every assistant reply shows whether it came from the Local
+  LLM or Built-in NLU. Hybrid mode escalates queries and reports to the model
+  only after deterministic parsing, keeps deterministic dates, filters, and
+  intent authoritative, resolves canonical period codes, salvages common
+  malformed JSON, and falls back to NLU if the output is unusable. Missing
+  periods are no longer silently replaced with a month in the prompt or JSON
+  parser; the executor marks an assumed current month explicitly.
+- The assistant screen and compact quick panel show a live device-usage strip
+  (process CPU %, process RSS, GPU offload status; llama.cpp runs CPU-only so
+  the GPU chip shows `CPU only` unless GPU layers are enabled). It polls only
+  while listening/transcribing/processing or while expanded; expanding shows
+  peak RSS, available/total system memory, and the last LLM token speed/RSS.
+- The STT worker is released immediately after transcription or cancellation so
+  STT and LLM models do not stay resident together on low-memory phones.
 - Release builds are debug-signed. The arm64 sideload APK is ~74 MB; the fat
   APK is larger because it carries three ABIs. Native ONNX, TinyASR, and
   llama/ggml libraries dominate the size.
@@ -310,7 +323,7 @@ lib/
   `FOREGROUND_SERVICE_SPECIAL_USE` / `RECEIVE_BOOT_COMPLETED` for the optional
   floating assistant, 16 KB ZIP alignment, and 16 KB ELF `LOAD` alignment in
   the arm64 and TinyASR native libraries. Split release APKs: arm64-v8a
-  74.5 MB, armeabi-v7a 53.6 MB, x86_64 74.9 MB. Model download links use an
+  74.6 MB, armeabi-v7a 53.7 MB, x86_64 75.0 MB. Model download links use an
   external-browser intent and add no network permission.
 - The floating bubble, translucent quick panel, microphone capture, and offline
   voice pipeline were validated in debug on a Redmi 9C (Android 10,
