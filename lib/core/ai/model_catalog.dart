@@ -1,6 +1,6 @@
 import 'assistant_settings.dart';
 
-enum ModelCatalogKind { whisper, senseVoice, localLlm }
+enum ModelCatalogKind { whisper, senseVoice, tinyAsr, localLlm }
 
 /// A curated, read-only pointer to a model's download page.
 ///
@@ -41,6 +41,7 @@ class ModelCatalogEntry {
   OfflineSttModelType? get sttModelType => switch (kind) {
     ModelCatalogKind.whisper => OfflineSttModelType.whisper,
     ModelCatalogKind.senseVoice => OfflineSttModelType.senseVoice,
+    ModelCatalogKind.tinyAsr => OfflineSttModelType.tinyAsr,
     ModelCatalogKind.localLlm => null,
   };
 
@@ -63,6 +64,10 @@ abstract final class ModelCatalog {
       'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small';
   static const String _senseVoiceUrl =
       'https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17';
+  static const String _tinyAsrArUrl =
+      'https://huggingface.co/TelegramMessenger/TinyASR/blob/main/models/ar.tzf.gz';
+  static const String _tinyAsrEnUrl =
+      'https://huggingface.co/TelegramMessenger/TinyASR/blob/main/models/en-ru-uk.tzf.gz';
   static const String _lfmUrl =
       'https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF';
   static const String _qwenUrl =
@@ -107,8 +112,10 @@ abstract final class ModelCatalog {
       id: 'whisper_small',
       kind: ModelCatalogKind.whisper,
       name: 'Whisper Small',
-      descriptionEn: 'Best offline Arabic accuracy in the curated list; larger download and memory use.',
-      descriptionAr: 'أفضل دقة للعربية دون اتصال ضمن القائمة المختارة؛ حجم تنزيل واستهلاك ذاكرة أكبر.',
+      descriptionEn:
+          'High-accuracy multilingual model; large download and memory use.',
+      descriptionAr:
+          'نموذج متعدد اللغات عالي الدقة؛ حجم التنزيل واستهلاك الذاكرة أكبر.',
       sizeLabel: '~358 MB (int8)',
       languagesEn: 'Arabic, English + multilingual',
       languagesAr: 'العربية والإنجليزية ولغات أخرى',
@@ -133,6 +140,33 @@ abstract final class ModelCatalog {
       licenseLabel: 'See model page',
       downloadUrl: _senseVoiceUrl,
       files: <String>['model.int8.onnx', 'tokens.txt'],
+    ),
+    ModelCatalogEntry(
+      id: 'tinyasr_ar',
+      kind: ModelCatalogKind.tinyAsr,
+      name: 'TinyASR Arabic (INT4)',
+      descriptionEn: 'Very small, fast, low-memory Arabic model. Needs an explicit language selection; the VAD helper is bundled.',
+      descriptionAr: 'نموذج عربي صغير وسريع ومنخفض الذاكرة. يحتاج اختيار اللغة صراحةً؛ ملف VAD مضمّن في التطبيق.',
+      sizeLabel: '~30 MB (gzip)',
+      languagesEn: 'Arabic (MSA + dialects)',
+      languagesAr: 'العربية (الفصحى واللهجات)',
+      licenseLabel: 'Apache-2.0',
+      downloadUrl: _tinyAsrArUrl,
+      files: <String>['ar.tzf.gz'],
+      recommended: true,
+    ),
+    ModelCatalogEntry(
+      id: 'tinyasr_en',
+      kind: ModelCatalogKind.tinyAsr,
+      name: 'TinyASR English (INT4)',
+      descriptionEn: 'Very small, fast English pack (also contains Russian and Ukrainian). Needs an explicit language selection; the VAD helper is bundled.',
+      descriptionAr: 'حزمة إنجليزية صغيرة وسريعة (تحتوي أيضاً على الروسية والأوكرانية). تحتاج اختيار اللغة صراحةً؛ ملف VAD مضمّن في التطبيق.',
+      sizeLabel: '~32 MB (gzip)',
+      languagesEn: 'English, Russian, Ukrainian',
+      languagesAr: 'الإنجليزية والروسية والأوكرانية',
+      licenseLabel: 'Apache-2.0',
+      downloadUrl: _tinyAsrEnUrl,
+      files: <String>['en-ru-uk.tzf.gz'],
     ),
     ModelCatalogEntry(
       id: 'lfm25_350m_q4',

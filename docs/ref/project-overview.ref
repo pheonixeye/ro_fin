@@ -1,7 +1,7 @@
 # Fahim Afandi (Rofin) — project overview and change log
 
-- Updated: 2026-12-27
-- Base commit: `8e349eb` plus `ba6b973`, `6777ec8`, `a8b88b1` (`master`)
+- Updated: 2026-12-29
+- Base commit: `bcded94` (`master`) plus TinyASR integration changes
 - Status: core finance app complete; offline assistant, voice input, floating
   quick assistant, and local-LLM runtime implemented. The 2026-12-27 fixes are
   analyzer/test/build verified; device re-validation and model accuracy
@@ -42,7 +42,8 @@ lib/
       local_ai_engine.dart     LocalAiEngine interface
       local_llm_adapter.dart   hybrid engine + JSON contract/parser
       local_model_manager.dart STT/LLM file import and bundled-asset scan
-      offline_voice_service.dart sherpa-onnx + record worker isolate
+      offline_voice_service.dart sherpa-onnx / TinyASR + record worker isolates
+      tinyasr_ffi.dart         Dart FFI binding to bundled libtinyasr.so
       assistant_settings.dart  persisted assistant/STT/LLM configuration
       llm/
         fllama_local_llm_runtime.dart  gated llama.cpp runtime
@@ -111,18 +112,26 @@ current flat layout is intentional until the AI phases settle.
 
 - Optional microphone input using `record` (16 kHz mono PCM on Android's
   `voiceRecognition` source without AGC/NS/AEC, quiet-sample normalization)
-  and `sherpa-onnx` speech recognition in a worker isolate. Whisper Small is
-  recommended for Arabic accuracy; settings hint to choose the voice language
-  explicitly.
-- Supported model layouts: Whisper encoder/decoder + `tokens.txt`, or a
-  single-file SenseVoice / Paraformer ONNX model + `tokens.txt`.
+  and STT in a worker isolate. Two offline engine families are supported:
+  - **TinyASR**: Rust C API / Dart FFI, INT4 Zipformer models (~30 MB gzipped
+    per language, low RAM). Bundled native libraries for armeabi-v7a, arm64-v8a
+    and x86_64 under `android/app/src/main/jniLibs/`, built from pinned commit
+    `c2e03f2` (Apache-2.0). Models are imported from `.tzf`/`.tzf.gz`; gzip is
+    decompressed on import and the bundled Silero VAD helper is attached.
+    TinyASR recognizes one language per model; the importer infers Arabic or
+    English from the filename and the backend honors explicit language choice.
+  - **sherpa-onnx**: Whisper encoder/decoder + `tokens.txt`, or single-file
+    SenseVoice / Paraformer ONNX model + `tokens.txt`. Whisper Small remains the
+    higher-accuracy heavier option; TinyASR is the lightweight choice.
 - Imported models are copied into `rofin_models/` in the app documents
-  directory. No model is bundled in the repository or APK.
+  directory. No ASR model is bundled in the repository or APK; only the 2.2 MB
+  Silero VAD asset is bundled for TinyASR.
 - The assistant settings sheet embeds curated download-page links (Whisper
-  tiny/base/small, SenseVoice, LFM2.5, Qwen3). Tapping **Download page** opens
-  the page in the system browser through `url_launcher` external-application
-  mode; Fahim Afandi itself has no `INTERNET` permission. The downloaded files
-  are selected with the system picker and copied into app-private storage.
+  tiny/base/small, SenseVoice, TinyASR Arabic/English, LFM2.5, Qwen3). Tapping
+  **Download page** opens the page in the system browser through `url_launcher`
+  external-application mode; Fahim Afandi itself has no `INTERNET` permission.
+  The downloaded files are selected with the system picker and copied into
+  app-private storage.
 - No live transcript: the UI shows a waveform/timer, then the final text.
 - No audio or transcript is written to Hive or disk.
 - Android declares `RECORD_AUDIO`; no `INTERNET` permission.
@@ -208,18 +217,18 @@ and flexible date/comparison/report queries.
 
 | Check | State |
 | --- | --- |
-| `fvm flutter analyze` | Clean, verified 2026-12-27 |
-| Test suite | 98 passed, 1 skipped (LLM runtime smoke test without a model), verified 2026-12-27 |
+| `fvm flutter analyze` | Clean, verified 2026-12-29 |
+| Test suite | 108 passed, 2 skipped (opt-in LLM and native TinyASR smoke tests without models), verified 2026-12-29 |
 | LLM schema tests | Pass without a model |
 | LLM runtime smoke test | Skipped unless `ROFIN_LLM_MODEL_PATH` is supplied |
 | Release APK (fat) | `app-release.apk`, 185.8 MB, 3 ABIs, built 2026-12-08 |
-| Release APK (arm64) | `app-arm64-v8a-release.apk`, 71.5 MB, built 2026-12-27 — primary sideload artifact |
-| Release APK (armeabi-v7a) | `app-armeabi-v7a-release.apk`, 50.8 MB, built 2026-12-27 — Redmi 9C target |
+| Release APK (arm64) | `app-arm64-v8a-release.apk`, 74.4 MB, built 2026-12-29 — primary sideload artifact |
+| Release APK (armeabi-v7a) | `app-armeabi-v7a-release.apk`, 53.6 MB, built 2026-12-29 — Redmi 9C target |
 | APK permissions | `USE_BIOMETRIC`, `RECORD_AUDIO`, `USE_FINGERPRINT`, `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `RECEIVE_BOOT_COMPLETED`; **no `INTERNET`**; model links use an external-browser intent |
 | 16 KB alignment | `zipalign -c -P 16` passes; arm64 ELF `LOAD` segments are `0x4000` |
 | APK signing | Debug key (`versionName 0.1.0`, `targetSdk 36`) — fine for personal sideload |
 | Linux release bundle | `build/linux/x64/release/bundle`, 29 MB, from 2026-11-26; stale |
-| Android device test | Redmi 9C (M2006C3MG), Android 10 API 29, armeabi-v7a; debug floating assistant + Whisper base int8 verified 2026-12-24; 2026-12-27 fixes pending physical recheck |
+| Android device test | Redmi 9C (M2006C3MG), Android 10 API 29, armeabi-v7a; debug floating assistant + Whisper base int8 verified 2026-12-24; 2026-12-27 fixes and TinyASR pending physical recheck |
 | iOS/macOS runners | Not present |
 
 ## 6. Known gaps and risks
@@ -245,21 +254,21 @@ and flexible date/comparison/report queries.
   LLM on a 3 GB phone.
 - `fllama` 1.4.0 has no model unload; "idle unload" is not implementable
   in-process without a fork or a separate process.
-- Device re-validation is needed for voice `voiceRecognition` capture, the
-  auth-free quick panel, boot receiver restore, and LFM/Qwen inference on the
-  Redmi 9C (armeabi-v7a).
+- Device re-validation is needed for voice `voiceRecognition` capture, TinyASR
+  model import/transcription and latency/RAM, the auth-free quick panel, boot
+  receiver restore, and LFM/Qwen inference on the Redmi 9C (armeabi-v7a).
 
 ### Product and distribution
 
-- No speech or LLM model is bundled; both are user-imported today. Curated
-  download-page links are embedded in assistant settings and open in the
-  system browser, so the user can fetch models without Fahim Afandi having network
-  access.
+- No ASR or LLM model is bundled; they are user-imported today (only the small
+  Silero VAD helper for TinyASR is bundled). Curated download-page links are
+  embedded in assistant settings and open in the system browser, so the user
+  can fetch models without Fahim Afandi having network access.
 - Model distribution (bundle vs import vs asset pack), APK size, ABI gating,
   and the LFM/Qwen license choice are unresolved.
-- The fat APK is ~186 MB because it contains arm64-v8a, armeabi-v7a, and
-  x86_64. Use `--split-per-abi`; the 2026-12-27 split APKs are 71.5 MB
-  (arm64-v8a), 50.8 MB (armeabi-v7a), and 71.5 MB (x86_64).
+- The fat APK is large because it contains arm64-v8a, armeabi-v7a, and x86_64.
+  Use `--split-per-abi`; the 2026-12-29 split APKs are 74.4 MB (arm64-v8a),
+  53.6 MB (armeabi-v7a), and 74.9 MB (x86_64).
   `libonnxruntime.so` and the llama/ggml libraries dominate the size.
 - The release APK is debug-signed; a personal sideload is fine, but configure a
   keystore before distributing it.

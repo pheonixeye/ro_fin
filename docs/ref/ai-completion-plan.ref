@@ -1,6 +1,6 @@
 # Fahim Afandi (Rofin) AI — completion plan
 
-- Updated: 2026-12-27
+- Updated: 2026-12-29
 - Scope: finish the offline assistant and voice feature without cloud calls,
   accounts, or network dependencies.
 - Current state: text commands, deterministic NLU with flexible periods/
@@ -33,12 +33,12 @@ Non-goals:
 | Write safety | Preview card, confirm, undo, edit in form | `assistant_controller.dart`, `assistant_cards.dart` |
 | Read-only queries | Sum/count/avg/min/max/net/balance/compare/list; explicit dates, months, years, quarters, last N periods, since/until, arbitrary-period comparisons, report filters/toggles | `bilingual_parser.dart`, `financial_query_executor.dart` |
 | Voice capture | 16 kHz PCM via `record` on Android `voiceRecognition` source, raw PCM (no AGC/NS/AEC), quiet-sample normalization | `offline_voice_service.dart` |
-| Offline STT | `sherpa_onnx` worker isolate; Whisper / SenseVoice / Paraformer; Whisper Small recommended for Arabic | `offline_voice_service.dart`, `model_catalog.dart` |
+| Offline STT | `sherpa_onnx` and TinyASR (Rust FFI) worker isolates; Whisper / SenseVoice / Paraformer + TinyASR Arabic/English INT4; TinyASR ~30 MB model, bundled VAD; Whisper Small remains heavier high-accuracy option | `offline_voice_service.dart`, `tinyasr_ffi.dart`, `model_catalog.dart`, `android/app/src/main/jniLibs/` |
 | Model import | Copy to app documents; curated download-page links open in the system browser; no `INTERNET` permission | `local_model_manager.dart`, `model_catalog.dart`, `external_link_service.dart` |
 | Optional LLM | `fllama_cpp` 1.4.0, schema-constrained JSON, JSON salvage + deterministic date/filter merge, truthful status/last metrics, engine-source badge; enabled by default when model attached | `lib/core/ai/llm/`, `local_llm_adapter.dart`, `assistant_settings_sheet.dart`, `assistant_screen.dart` |
 | Floating assistant | Android overlay bubble + translucent quick panel; toggle in settings; skips app lock prompt; natively persisted and restored on boot/app update; writes still confirmed | `FloatingAssistantService.kt`, `FloatingAssistantBootReceiver.kt`, `MainActivity.kt`, `quick_assistant_host.dart`, `quick_assistant_overlay.dart` |
 | Reports UI | Aggregate/report cards wrap on narrow screens; previous-period values/labels; report screen chart/category rows responsive | `assistant_cards.dart`, `reports_screen.dart` |
-| Tests | 98 passed, 1 skipped (opt-in LLM smoke without model), 2026-12-27: NLU, executor, schema, flexible queries, quick auth/boot-adjacent UI flows, narrow layouts | `test/` |
+| Tests | 108 passed, 2 skipped (opt-in LLM + native TinyASR smoke without models), 2026-12-29: NLU, executor, schema, flexible queries, quick auth/boot-adjacent UI flows, narrow layouts, TinyASR config/import/FFI | `test/` |
 
 Important: the default engine is deterministic NLU. The local LLM is an
 optional escalation path, not the product's only parser.
@@ -82,8 +82,10 @@ Done and covered by analyzer/tests/release build:
 - Phase 1.5 compact grounded prompt, bilingual few-shot examples, strict IDs,
   note preservation, parsed-date prompt guidance.
 - Voice capture switched to Android `voiceRecognition` raw PCM with
-  quiet-sample normalization; Whisper Small marked recommended with an
-  explicit language hint.
+  quiet-sample normalization.
+- TinyASR added as a lightweight STT choice (Arabic/English model links,
+  `.tzf.gz` import/decompression, bundled Silero VAD, Rust native libraries for
+  all three Android ABIs, Dart FFI worker isolate, language matching).
 - Flexibly expanded query/date/comparison/report support and responsive
   aggregate/report cards with previous-period display.
 - Local LLM enabled by default when a `.gguf` model is attached; truthful
@@ -96,7 +98,8 @@ Done and covered by analyzer/tests/release build:
 Still pending:
 
 - Fresh opt-in LLM smoke test with an actual GGUF model and physical-device
-  re-validation of the 2026-12-27 changes (Redmi 9C / Android 10).
+  re-validation of the 2026-12-27 changes plus TinyASR audio capture/import on
+  the Redmi 9C (Android 10).
 - Phase 2 `LocalLlmManager`, RAM/ABI/storage capability gate, STT worker
   release/idle handling, and measured LLM latency/RSS.
 - Phase 3 golden evaluation set and Phase 4 distribution/signing decisions.

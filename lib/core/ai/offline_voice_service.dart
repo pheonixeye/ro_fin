@@ -6,6 +6,7 @@ import 'package:record/record.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
 import 'assistant_settings.dart';
+import 'tinyasr_ffi.dart';
 
 class VoiceTranscriptionResult {
   const VoiceTranscriptionResult({required this.text, required this.duration});
@@ -57,7 +58,7 @@ class SherpaOnnxVoiceBackend implements VoiceSttBackend {
   BytesBuilder? _pcmBuffer;
   DateTime? _startedAt;
 
-  _SherpaWorker? _worker;
+  _SttWorker? _worker;
   String? _loadedSignature;
 
   @override
@@ -77,8 +78,16 @@ class SherpaOnnxVoiceBackend implements VoiceSttBackend {
     await _releaseWorker();
 
     try {
-      final recognizerConfig = _buildRecognizerConfig(config);
-      _worker = await _SherpaWorker.spawn(recognizerConfig);
+      if (config.sttModelType == OfflineSttModelType.tinyAsr) {
+        _worker = await _TinyAsrWorker.spawn(
+          asrPath: config.sttSingleModelPath,
+          vadPath: config.sttVadPath,
+          language: config.sttLanguage,
+        );
+      } else {
+        final recognizerConfig = _buildRecognizerConfig(config);
+        _worker = await _SherpaWorker.spawn(recognizerConfig);
+      }
       _loadedSignature = config.sttSignature;
     } catch (error) {
       _loadedSignature = null;
@@ -250,6 +259,9 @@ class SherpaOnnxVoiceBackend implements VoiceSttBackend {
         numThreads: 2,
         debug: false,
       ),
+      OfflineSttModelType.tinyAsr => throw UnsupportedError(
+        'TinyASR uses its own native worker',
+      ),
     };
 
     return sherpa.OfflineRecognizerConfig(model: modelConfig);
@@ -299,7 +311,12 @@ Float32List pcm16ToFloat32(Uint8List bytes) {
   return out;
 }
 
-class _SherpaWorker {
+abstract class _SttWorker {
+  Future<String> transcribe(Float32List samples, int sampleRate);
+  Future<void> dispose();
+}
+
+class _SherpaWorker implements _SttWorker {
   _SherpaWorker._(this._isolate, this._sendPort);
 
   final Isolate _isolate;
@@ -323,6 +340,7 @@ class _SherpaWorker {
     throw StateError(firstMsg?.toString() ?? 'Failed to start STT worker');
   }
 
+  @override
   Future<String> transcribe(Float32List samples, int sampleRate) async {
     final replyPort = ReceivePort();
     _sendPort.send(('transcribe', samples, sampleRate, replyPort.sendPort));
@@ -334,6 +352,7 @@ class _SherpaWorker {
     throw StateError(result?.toString() ?? 'Transcription error');
   }
 
+  @override
   Future<void> dispose() async {
     final replyPort = ReceivePort();
     _sendPort.send(('dispose', replyPort.sendPort));
@@ -390,6 +409,114 @@ class _SherpaWorker {
             arg3.send(StateError(error.toString()));
           } finally {
             stream?.free();
+          }
+        }
+      }
+    });
+  }
+}
+
+class _TinyAsrWorker implements _SttWorker {
+  _TinyAsrWorker._(this._isolate, this._sendPort);
+
+  final Isolate _isolate;
+  final SendPort _sendPort;
+
+  static Future<_TinyAsrWorker> spawn({
+    required String asrPath,
+    required String vadPath,
+    required String language,
+  }) async {
+    final readyPort = ReceivePort();
+    final isolate = await Isolate.spawn(_workerEntry, (
+      readyPort.sendPort,
+      asrPath,
+      vadPath,
+      language,
+    ));
+    final firstMsg = await readyPort.first;
+    readyPort.close();
+
+    if (firstMsg is SendPort) {
+      return _TinyAsrWorker._(isolate, firstMsg);
+    }
+    isolate.kill(priority: Isolate.immediate);
+    final message = firstMsg?.toString() ?? 'Failed to start TinyASR worker';
+    throw StateError(
+      message.startsWith('init_error:')
+          ? message.substring('init_error:'.length)
+          : message,
+    );
+  }
+
+  @override
+  Future<String> transcribe(Float32List samples, int sampleRate) async {
+    if (sampleRate != 16000) {
+      throw StateError('TinyASR expects 16 kHz audio, got $sampleRate Hz');
+    }
+    final replyPort = ReceivePort();
+    _sendPort.send(('transcribe', samples, replyPort.sendPort));
+    final result = await replyPort.first.timeout(
+      const Duration(seconds: 120),
+      onTimeout: () => StateError('TinyASR transcription timed out'),
+    );
+    replyPort.close();
+    if (result is String) {
+      return result;
+    }
+    throw StateError(result?.toString() ?? 'TinyASR transcription error');
+  }
+
+  @override
+  @override
+  Future<void> dispose() async {
+    final replyPort = ReceivePort();
+    _sendPort.send(('dispose', replyPort.sendPort));
+    await replyPort.first.timeout(
+      const Duration(seconds: 2),
+      onTimeout: () => null,
+    );
+    replyPort.close();
+    _isolate.kill(priority: Isolate.immediate);
+  }
+
+  static void _workerEntry((SendPort, String, String, String) init) {
+    final (callerPort, asrPath, vadPath, language) = init;
+    TinyAsrModel? model;
+    late final String resolvedLanguage;
+    try {
+      final bindings = TinyAsrBindings.open();
+      model = bindings.loadModel(asrPath: asrPath, vadPath: vadPath);
+      resolvedLanguage = model.resolveLanguage(language);
+    } catch (error) {
+      model?.dispose();
+      callerPort.send('init_error:$error');
+      return;
+    }
+
+    final commandPort = ReceivePort();
+    callerPort.send(commandPort.sendPort);
+
+    commandPort.listen((message) {
+      if (message is (String, SendPort) && message.$1 == 'dispose') {
+        model?.dispose();
+        model = null;
+        commandPort.close();
+        message.$2.send(true);
+        return;
+      }
+      if (message is (String, Object?, Object?)) {
+        final (op, arg1, arg2) = message;
+        if (op == 'transcribe' && arg1 is Float32List && arg2 is SendPort) {
+          try {
+            final text = model!.transcribeFile(
+              language: resolvedLanguage,
+              samples: arg1,
+              beam: 4,
+            );
+            arg2.send(text);
+          } catch (error) {
+            arg2.send(StateError(error.toString()));
           }
         }
       }

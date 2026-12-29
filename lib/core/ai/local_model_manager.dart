@@ -23,15 +23,17 @@ class ModelDiscoveryResult {
   final String tokensPath;
 
   bool get isValid {
-    if (tokensPath.isEmpty || modelType == null) {
+    if (modelType == null) {
       return false;
     }
     return switch (modelType!) {
       OfflineSttModelType.whisper =>
-        encoderPath.isNotEmpty && decoderPath.isNotEmpty,
-      OfflineSttModelType.senseVoice ||
-      OfflineSttModelType.paraformer =>
-        singleModelPath.isNotEmpty,
+        tokensPath.isNotEmpty &&
+            encoderPath.isNotEmpty &&
+            decoderPath.isNotEmpty,
+      OfflineSttModelType.senseVoice || OfflineSttModelType.paraformer =>
+        tokensPath.isNotEmpty && singleModelPath.isNotEmpty,
+      OfflineSttModelType.tinyAsr => singleModelPath.isNotEmpty,
     };
   }
 }
@@ -46,6 +48,23 @@ abstract final class LocalModelManager {
       await dir.create(recursive: true);
     }
     return dir;
+  }
+
+  static const String tinyAsrVadAsset = 'assets/models/tinyasr/silero_vad.onnx';
+
+  /// Copies the bundled Silero VAD helper required by TinyASR into app storage.
+  static Future<String> ensureTinyAsrVadAsset([Directory? directory]) async {
+    final dir = directory ?? await sttDirectory();
+    final dest = File(p.join(dir.path, 'silero_vad.onnx'));
+    if (await dest.exists() && await dest.length() > 0) {
+      return dest.path;
+    }
+    final data = await rootBundle.load(tinyAsrVadAsset);
+    await dest.writeAsBytes(
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+      flush: true,
+    );
+    return dest.path;
   }
 
   static Future<Directory> llmDirectory() async {
@@ -102,6 +121,7 @@ abstract final class LocalModelManager {
         sttDecoderPath: detected.decoderPath,
         sttSingleModelPath: detected.singleModelPath,
         sttTokensPath: detected.tokensPath,
+        sttVadPath: '',
       );
     } catch (_) {
       return null;
@@ -130,6 +150,13 @@ abstract final class LocalModelManager {
       return null;
     }
 
+    if (detected.modelType == OfflineSttModelType.tinyAsr) {
+      return importTinyAsrFile(
+        modelSourcePath: detected.singleModelPath,
+        current: current,
+      );
+    }
+
     final destDir = await sttDirectory();
     await clearSttDirectory();
 
@@ -151,6 +178,7 @@ abstract final class LocalModelManager {
       sttDecoderPath: decoder,
       sttSingleModelPath: single,
       sttTokensPath: tokens,
+      sttVadPath: '',
     );
   }
 
@@ -178,6 +206,7 @@ abstract final class LocalModelManager {
       sttDecoderPath: decoder,
       sttSingleModelPath: '',
       sttTokensPath: tokens,
+      sttVadPath: '',
     );
   }
 
@@ -203,7 +232,84 @@ abstract final class LocalModelManager {
       sttDecoderPath: '',
       sttSingleModelPath: model,
       sttTokensPath: tokens,
+      sttVadPath: '',
     );
+  }
+
+  /// Imports a TinyASR `.tzf` or `.tzf.gz` recognizer, decompressing gzip
+  /// archives into app-private storage and attaching the bundled Silero VAD.
+  static Future<AssistantConfig> importTinyAsrFile({
+    required String modelSourcePath,
+    required AssistantConfig current,
+    Directory? directory,
+  }) async {
+    final source = File(modelSourcePath);
+    if (!await source.exists()) {
+      throw StateError('TinyASR model file does not exist');
+    }
+    final destDir = directory ?? await sttDirectory();
+    if (directory == null) {
+      await clearSttDirectory();
+    } else {
+      await destDir.create(recursive: true);
+      for (final entity in destDir.listSync()) {
+        if (entity is File) {
+          await entity.delete();
+        }
+      }
+    }
+
+    final baseName = p.basename(modelSourcePath);
+    final lower = baseName.toLowerCase();
+    final uncompressedName = lower.endsWith('.gz')
+        ? baseName.substring(0, baseName.length - 3)
+        : baseName;
+    final finalName = uncompressedName.toLowerCase().endsWith('.tzf')
+        ? uncompressedName
+        : '$uncompressedName.tzf';
+    final destPath = p.join(destDir.path, finalName);
+    if (lower.endsWith('.gz')) {
+      final input = source.openRead();
+      final output = File(destPath).openWrite();
+      await input.transform(gzip.decoder).pipe(output);
+    } else {
+      await source.copy(destPath);
+    }
+    final raf = await File(destPath).open();
+    final header = await raf.read(4);
+    await raf.close();
+    final magic = String.fromCharCodes(header);
+    if (header.length < 4 ||
+        !magic.startsWith('TZF') ||
+        magic.codeUnitAt(3) < 0x31 ||
+        magic.codeUnitAt(3) > 0x37) {
+      await File(destPath).delete();
+      throw StateError('Not a valid TinyASR .tzf model file');
+    }
+    final vadPath = await ensureTinyAsrVadAsset(destDir);
+    final inferredLanguage = _inferTinyAsrLanguage(finalName);
+    return current.copyWith(
+      sttModelType: OfflineSttModelType.tinyAsr,
+      sttEncoderPath: '',
+      sttDecoderPath: '',
+      sttSingleModelPath: destPath,
+      sttTokensPath: '',
+      sttVadPath: vadPath,
+      sttLanguage: inferredLanguage.isEmpty
+          ? current.sttLanguage
+          : inferredLanguage,
+    );
+  }
+
+  static String _inferTinyAsrLanguage(String fileName) {
+    final name = p.basename(fileName).toLowerCase();
+    if (RegExp(r'^ar(?![a-z])').hasMatch(name)) {
+      return 'ar';
+    }
+    if (RegExp(r'^en(?![a-z])').hasMatch(name)) {
+      return 'en';
+    }
+    return '';
   }
 
   /// Imports a local GGUF weight file from device storage.
@@ -249,13 +355,16 @@ abstract final class LocalModelManager {
 
   static ModelDiscoveryResult detectSttFiles(List<String> filePaths) {
     String tokens = '';
+    String tinyAsr = '';
     final encoders = <String>[];
     final decoders = <String>[];
     final singles = <String>[];
 
     for (final path in filePaths) {
       final name = p.basename(path).toLowerCase();
-      if (name.endsWith('tokens.txt')) {
+      if (name.endsWith('.tzf') || name.endsWith('.tzf.gz')) {
+        tinyAsr = path;
+      } else if (name.endsWith('tokens.txt')) {
         tokens = path;
       } else if (name.endsWith('.onnx')) {
         if (name.contains('encoder')) {
@@ -278,6 +387,13 @@ abstract final class LocalModelManager {
       return list.first;
     }
 
+    if (tinyAsr.isNotEmpty) {
+      return ModelDiscoveryResult(
+        modelType: OfflineSttModelType.tinyAsr,
+        singleModelPath: tinyAsr,
+      );
+    }
+
     if (tokens.isNotEmpty && encoders.isNotEmpty && decoders.isNotEmpty) {
       return ModelDiscoveryResult(
         modelType: OfflineSttModelType.whisper,
@@ -289,8 +405,10 @@ abstract final class LocalModelManager {
 
     if (tokens.isNotEmpty && singles.isNotEmpty) {
       final picked = pickPreferred(singles);
-      final isParaformer =
-          p.basename(picked).toLowerCase().contains('paraformer');
+      final isParaformer = p
+          .basename(picked)
+          .toLowerCase()
+          .contains('paraformer');
       return ModelDiscoveryResult(
         modelType: isParaformer
             ? OfflineSttModelType.paraformer

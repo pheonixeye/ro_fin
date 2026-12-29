@@ -101,6 +101,14 @@ class AssistantConfigController extends Notifier<AssistantConfig> {
     await _save(updated);
   }
 
+  Future<void> importTinyAsrFile(String filePath) async {
+    final updated = await LocalModelManager.importTinyAsrFile(
+      modelSourcePath: filePath,
+      current: state,
+    );
+    await _save(updated);
+  }
+
   Future<void> importLocalLlmFile(String filePath) async {
     final updated = await LocalModelManager.importLocalLlmFile(
       sourcePath: filePath,
@@ -117,6 +125,7 @@ class AssistantConfigController extends Notifier<AssistantConfig> {
         sttDecoderPath: '',
         sttSingleModelPath: '',
         sttTokensPath: '',
+        sttVadPath: '',
       ),
     );
   }

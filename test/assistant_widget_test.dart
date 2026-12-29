@@ -558,6 +558,58 @@ void main() {
     );
   }
 
+  AssistantConfig tinyAsrConfig() {
+    final model = File('${tempDir.path}/ar.tzf')..writeAsBytesSync(<int>[1]);
+    final vad = File('${tempDir.path}/silero_vad.onnx')
+      ..writeAsBytesSync(<int>[1]);
+    return AssistantConfig(
+      sttModelType: OfflineSttModelType.tinyAsr,
+      sttSingleModelPath: model.path,
+      sttVadPath: vad.path,
+      sttLanguage: 'ar',
+    );
+  }
+
+  testWidgets('TinyASR option and download link appear in assistant settings', (
+    WidgetTester tester,
+  ) async {
+    final opened = <Uri>[];
+    final voice = _FakeVoiceBackend('');
+    await tester.pumpWidget(
+      buildApp(
+        voiceBackend: voice,
+        configOverride: tinyAsrConfig(),
+        linkOpener: (uri) async {
+          opened.add(uri);
+          return true;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.tune_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ar.tzf · TinyASR'), findsOneWidget);
+    expect(
+      find.textContaining('TinyASR recognizes one language'),
+      findsOneWidget,
+    );
+    expect(find.text('TinyASR Arabic (INT4)'), findsOneWidget);
+    expect(find.text('TinyASR English (INT4)'), findsOneWidget);
+
+    final link = find.byKey(const ValueKey('model-link-tinyasr_ar'));
+    await tester.ensureVisible(link);
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+
+    expect(opened, hasLength(1));
+    expect(
+      opened.single.toString(),
+      'https://huggingface.co/TelegramMessenger/TinyASR/blob/main/models/ar.tzf.gz',
+    );
+  });
+
   testWidgets(
     'floating assistant setting requests permission and starts bubble',
     (WidgetTester tester) async {

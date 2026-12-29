@@ -103,32 +103,40 @@ and attach the `.gguf` file.
 
 ### Voice commands
 
-Voice input is optional and uses an embedded `sherpa-onnx` speech-to-text
-runtime in a background isolate (16 kHz PCM from `record`). No speech model is
-bundled with the repository, so attach one first:
+Voice input is optional and runs in a background isolate using 16 kHz PCM from
+`record`. There are two offline engine families:
+
+- **TinyASR** — native Rust INT4 Zipformer models (~30 MB gzipped per language,
+  low RAM). Arabic and English packs are listed in the settings download box.
+  The app ships the small Silero VAD helper; importing the `.tzf.gz` file
+  decompresses it into app-private storage automatically. TinyASR recognizes
+  one language per model, so choose the Arabic or English model and language
+  explicitly.
+- **sherpa-onnx** — Whisper, SenseVoice, and Paraformer. Whisper supports both
+  Arabic and English in one model; Whisper Small is the higher-accuracy but
+  heavier option.
+
+Setup:
 
 1. Open **Settings → Local AI & voice** (or the setup button in the assistant).
-2. In **Download models**, tap **Download page** for **Whisper Small** (the
-   recommended Arabic/English choice) and download the listed files in the
-   browser. Whisper Base is lighter and faster but less accurate for Arabic.
-   Fahim Afandi opens the page externally and never accesses the network
-   itself.
+2. In **Download models**, tap **Download page** for a model and download it in
+   the browser. Fahim Afandi opens the page externally and never accesses the
+   network itself.
 3. Back in Fahim Afandi, tap **Pick downloaded speech model files** and select
-   all downloaded files together — Whisper `encoder`, `decoder`, and
-   `tokens.txt`, or a single-file ONNX model (SenseVoice / Paraformer) plus
+   the downloaded model — TinyASR `.tzf.gz`, or Whisper `encoder`, `decoder`,
+   and `tokens.txt`, or a single-file ONNX model (SenseVoice / Paraformer) plus
    `tokens.txt`.
 4. Choose the voice language explicitly (Arabic or English) for better accuracy
    instead of Auto.
 
 Voice recording uses Android's `voiceRecognition` audio source with raw PCM
 (no AGC/NS/AEC processing), normalizes quiet audio, and transcribes in a worker
-isolate. Whisper Small is recommended for Arabic. Settings also shows whether
-the local LLM runtime is ready and the last run's tokens, speed, and memory
-metrics.
+isolate. Settings also shows whether the local LLM runtime is ready and the
+last run's tokens, speed, and memory metrics.
 
-Whisper is non-streaming, so v1 shows a waveform/timer and then the final
-transcript rather than a live transcript. Audio and transcripts stay in memory
-and are never written to Hive or disk. Imported models are copied into
+Recognition is non-streaming, so the UI shows a waveform/timer and then the
+final transcript rather than a live transcript. Audio and transcripts stay in
+memory and are never written to Hive or disk. Imported models are copied into
 `rofin_models/` in the app documents directory and never leave the device.
 Android requests `RECORD_AUDIO` only when voice input is used.
 
@@ -222,9 +230,10 @@ assistant query executor (adds, deletes, aggregates, reports), an assistant
 widget flow with a fake voice backend, LLM schema validation, and a smoke test
 of the app shell.
 
-Latest local checks (2026-12-27): `fvm flutter analyze` is clean and the test
-suite reports 98 passed, 1 skipped (the opt-in LLM runtime smoke test needs a
-model file). The LLM runtime tests are opt-in because they need a local model:
+Latest local checks (2026-12-29): `fvm flutter analyze` is clean and the test
+suite reports 108 passed, 2 skipped (the opt-in LLM and native TinyASR smoke
+tests need model files). The runtime smoke tests are opt-in because they need
+local model files:
 
 ```bash
 # Desktop/VM smoke test
@@ -266,11 +275,16 @@ lib/
   archiving when records still reference the item.
 - Built-in spaces and categories cannot be deleted, only renamed or archived.
 - Recurring rules post when the app opens; there is no background scheduler.
-- Voice commands need an externally provided speech model; none is bundled.
-  The assistant settings sheet embeds download-page links for Whisper,
-  SenseVoice, LFM2.5, and Qwen3 models. Links open in the system browser;
+- Voice commands need an externally provided speech model; none is bundled
+  except the small Silero VAD helper required by TinyASR. The assistant
+  settings sheet embeds download-page links for Whisper, SenseVoice, TinyASR
+  (Arabic/English), LFM2.5, and Qwen3 models. Links open in the system browser;
   downloaded files are imported through the system picker into app-private
   storage. Without a model, typing in the assistant works as usual.
+- TinyASR is compiled from pinned upstream commit `c2e03f2` (Apache-2.0) into
+  stripped `libtinyasr.so` binaries for armeabi-v7a, arm64-v8a, and x86_64 under
+  `android/app/src/main/jniLibs/`. See `third_party/tinyasr/` and
+  `tool/build_tinyasr_android.sh`.
 - The local LLM runtime is compiled in and enabled by default when a `.gguf`
   model is attached and Hybrid mode is selected. Build with
   `ROFIN_ENABLE_LLM_RUNTIME=false` to disable it. Settings shows the truthful
@@ -280,16 +294,16 @@ lib/
   reports to the model, preserves deterministic dates/filters if the model
   output is incomplete, salvages common malformed JSON, and falls back to NLU
   if the output is unusable.
-- Release builds are debug-signed. The arm64 sideload APK is ~70 MB; the fat
-  APK is ~186 MB because it carries three ABIs. Native ONNX and llama/ggml
-  libraries dominate the size.
-- The 2026-12-27 release check confirmed no `INTERNET` permission, only
+- Release builds are debug-signed. The arm64 sideload APK is ~74 MB; the fat
+  APK is larger because it carries three ABIs. Native ONNX, TinyASR, and
+  llama/ggml libraries dominate the size.
+- The 2026-12-29 release check confirmed no `INTERNET` permission, only
   `USE_BIOMETRIC` / `RECORD_AUDIO` / `USE_FINGERPRINT` plus
   `SYSTEM_ALERT_WINDOW` / `FOREGROUND_SERVICE` /
   `FOREGROUND_SERVICE_SPECIAL_USE` / `RECEIVE_BOOT_COMPLETED` for the optional
   floating assistant, 16 KB ZIP alignment, and 16 KB ELF `LOAD` alignment in
-  the arm64 native libraries. Split release APKs: arm64-v8a 71.5 MB,
-  armeabi-v7a 50.8 MB, x86_64 71.5 MB. Model download links use an
+  the arm64 and TinyASR native libraries. Split release APKs: arm64-v8a
+  74.4 MB, armeabi-v7a 53.6 MB, x86_64 74.9 MB. Model download links use an
   external-browser intent and add no network permission.
 - The floating bubble, translucent quick panel, microphone capture, and offline
   voice pipeline were validated in debug on a Redmi 9C (Android 10,
@@ -299,9 +313,11 @@ lib/
   attached during the 2026-12-27 build. `AudioRecord` stops when the app goes to
   the background; the bubble is restored on reboot through a boot receiver
   when still enabled/granted.
-- Voice accuracy with Whisper Small and local-LLM accuracy, memory, and
-  latency still need a golden-set / physical-device pass on a low-memory phone.
-  The app is still debug-signed for sideloading.
+- Voice accuracy with Whisper Small/TinyASR and local-LLM accuracy, memory,
+  and latency still need a golden-set / physical-device pass on a low-memory
+  phone. TinyASR was verified with a host-side native smoke test (load model,
+  language resolution, silence and non-empty transcript), but not yet on the
+  Redmi 9C. The app is still debug-signed for sideloading.
 - iOS and macOS runners are not included in this repository yet.
 - Biometric unlock is unavailable on Linux; debug builds bypass the lock there.
 

@@ -1355,7 +1355,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Uses deterministic NLU for dates and filters, and consults a local GGUF model for queries, reports, and complex commands.';
 
   @override
-  String get assistantSttSection => 'Embedded Offline Speech (sherpa-onnx)';
+  String get assistantSttSection => 'Offline speech recognition';
 
   @override
   String get assistantSttModelType => 'Speech model format';
@@ -1368,7 +1368,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantSttAccuracyHint =>
-      'Tip: for better Arabic accuracy, use Whisper Small and choose Arabic or English explicitly instead of Auto.';
+      'Tip: choose Arabic or English explicitly. Whisper Small favors accuracy; TinyASR is much smaller and faster on low-memory phones.';
 
   @override
   String get assistantImportFolder => 'Pick model folder';
@@ -1381,7 +1381,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantImportSttHint =>
-      'Select all downloaded model files together (Whisper: encoder, decoder, tokens; SenseVoice: model, tokens).';
+      'Select all downloaded model files together (Whisper: encoder, decoder, tokens; SenseVoice: model, tokens; TinyASR: the .tzf.gz file).';
 
   @override
   String get assistantImportLlmHint =>
@@ -1449,7 +1449,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantModelImportFailed =>
-      'Could not find valid ONNX + tokens.txt files';
+      'Could not find valid speech model files (ONNX + tokens.txt, or TinyASR .tzf / .tzf.gz)';
 
   @override
   String get assistantLlmSection => 'Optional Local LLM Model';
@@ -1509,6 +1509,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantPreviousPeriod => 'Previous period';
+
+  @override
+  String get assistantTinyAsrLanguageHint =>
+      'TinyASR recognizes one language per model. Import the Arabic file for Arabic or the English file for English, and select the matching language explicitly; the VAD helper is bundled.';
 
   @override
   String get assistantMicPermissionDenied =>

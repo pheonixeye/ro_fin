@@ -49,6 +49,7 @@ void main() {
       recommended.map((entry) => entry.kind),
       containsAll(<ModelCatalogKind>[
         ModelCatalogKind.whisper,
+        ModelCatalogKind.tinyAsr,
         ModelCatalogKind.localLlm,
       ]),
     );

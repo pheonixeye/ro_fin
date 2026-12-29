@@ -8,7 +8,8 @@ import 'ai_models.dart';
 enum OfflineSttModelType {
   whisper('whisper'),
   senseVoice('sense_voice'),
-  paraformer('paraformer');
+  paraformer('paraformer'),
+  tinyAsr('tiny_asr');
 
   const OfflineSttModelType(this.code);
 
@@ -30,6 +31,7 @@ class AssistantConfig {
     this.sttDecoderPath = '',
     this.sttSingleModelPath = '',
     this.sttTokensPath = '',
+    this.sttVadPath = '',
     this.sttLanguage = '',
     this.localLlmModelPath = '',
     this.floatingAssistantEnabled = false,
@@ -41,22 +43,30 @@ class AssistantConfig {
   final String sttDecoderPath;
   final String sttSingleModelPath;
   final String sttTokensPath;
+  final String sttVadPath;
   final String sttLanguage;
   final String localLlmModelPath;
   final bool floatingAssistantEnabled;
 
   bool get hasConfiguredSttFiles {
-    if (sttTokensPath.isEmpty || !File(sttTokensPath).existsSync()) {
-      return false;
-    }
     return switch (sttModelType) {
       OfflineSttModelType.whisper =>
-        sttEncoderPath.isNotEmpty &&
+        sttTokensPath.isNotEmpty &&
+            File(sttTokensPath).existsSync() &&
+            sttEncoderPath.isNotEmpty &&
             sttDecoderPath.isNotEmpty &&
             File(sttEncoderPath).existsSync() &&
             File(sttDecoderPath).existsSync(),
       OfflineSttModelType.senseVoice || OfflineSttModelType.paraformer =>
-        sttSingleModelPath.isNotEmpty && File(sttSingleModelPath).existsSync(),
+        sttTokensPath.isNotEmpty &&
+            File(sttTokensPath).existsSync() &&
+            sttSingleModelPath.isNotEmpty &&
+            File(sttSingleModelPath).existsSync(),
+      OfflineSttModelType.tinyAsr =>
+        sttSingleModelPath.isNotEmpty &&
+            File(sttSingleModelPath).existsSync() &&
+            sttVadPath.isNotEmpty &&
+            File(sttVadPath).existsSync(),
     };
   }
 
@@ -69,6 +79,7 @@ class AssistantConfig {
     sttDecoderPath,
     sttSingleModelPath,
     sttTokensPath,
+    sttVadPath,
     sttLanguage,
   ].join('|');
 
@@ -79,6 +90,7 @@ class AssistantConfig {
     'sttDecoderPath': sttDecoderPath,
     'sttSingleModelPath': sttSingleModelPath,
     'sttTokensPath': sttTokensPath,
+    'sttVadPath': sttVadPath,
     'sttLanguage': sttLanguage,
     'localLlmModelPath': localLlmModelPath,
     'floatingAssistantEnabled': floatingAssistantEnabled,
@@ -94,6 +106,7 @@ class AssistantConfig {
       sttDecoderPath: readString(map, 'sttDecoderPath'),
       sttSingleModelPath: readString(map, 'sttSingleModelPath'),
       sttTokensPath: readString(map, 'sttTokensPath'),
+      sttVadPath: readString(map, 'sttVadPath'),
       sttLanguage: readString(map, 'sttLanguage'),
       localLlmModelPath: readString(map, 'localLlmModelPath'),
       floatingAssistantEnabled: readBool(
@@ -111,6 +124,7 @@ class AssistantConfig {
     String? sttDecoderPath,
     String? sttSingleModelPath,
     String? sttTokensPath,
+    String? sttVadPath,
     String? sttLanguage,
     String? localLlmModelPath,
     bool? floatingAssistantEnabled,
@@ -122,6 +136,7 @@ class AssistantConfig {
       sttDecoderPath: sttDecoderPath ?? this.sttDecoderPath,
       sttSingleModelPath: sttSingleModelPath ?? this.sttSingleModelPath,
       sttTokensPath: sttTokensPath ?? this.sttTokensPath,
+      sttVadPath: sttVadPath ?? this.sttVadPath,
       sttLanguage: sttLanguage ?? this.sttLanguage,
       localLlmModelPath: localLlmModelPath ?? this.localLlmModelPath,
       floatingAssistantEnabled:

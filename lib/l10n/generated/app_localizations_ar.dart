@@ -1348,7 +1348,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'يستخدم المحلل المدمج للتواريخ والفلاتر ويستعين بنموذج GGUF محلي للاستعلامات والتقارير والأوامر المعقدة.';
 
   @override
-  String get assistantSttSection => 'التعرف الصوتي المحلي المدمج (sherpa-onnx)';
+  String get assistantSttSection => 'التعرف الصوتي دون اتصال';
 
   @override
   String get assistantSttModelType => 'صيغة نموذج الصوت';
@@ -1361,7 +1361,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get assistantSttAccuracyHint =>
-      'نصيحة: لدقة أفضل بالعربية استخدم Whisper Small واختر العربية أو الإنجليزية صراحةً بدلاً من التلقائي.';
+      'نصيحة: اختر العربية أو الإنجليزية صراحةً. Whisper Small أدق للعربية، وTinyASR أصغر بكثير وأسرع على الهواتف محدودة الذاكرة.';
 
   @override
   String get assistantImportFolder => 'اختر مجلد النموذج';
@@ -1374,7 +1374,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get assistantImportSttHint =>
-      'اختر كل ملفات النموذج المنزّلة معاً (Whisper: encoder وdecoder وtokens؛ SenseVoice: model وtokens).';
+      'اختر ملفات النموذج المنزّلة معاً (Whisper: encoder وdecoder وtokens؛ SenseVoice: model وtokens؛ TinyASR: ملف .tzf.gz).';
 
   @override
   String get assistantImportLlmHint =>
@@ -1441,7 +1441,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get assistantModelImportFailed =>
-      'تعذر العثور على ملفات ONNX و tokens.txt صالحة';
+      'تعذر العثور على ملفات نموذج صوتي صالحة (ONNX + tokens.txt أو TinyASR ‏.tzf / .tzf.gz)';
 
   @override
   String get assistantLlmSection => 'نموذج لغة محلي اختياري';
@@ -1501,6 +1501,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get assistantPreviousPeriod => 'الفترة السابقة';
+
+  @override
+  String get assistantTinyAsrLanguageHint =>
+      'يتعرف TinyASR على لغة واحدة لكل نموذج. استورد ملف العربية للعربية أو ملف الإنجليزية للإنجليزية، واختر اللغة المطابقة صراحةً؛ ملف VAD مضمّن.';
 
   @override
   String get assistantMicPermissionDenied =>

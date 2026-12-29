@@ -70,6 +70,8 @@ class _AssistantSettingsSheetState
           decoderPath: detected.decoderPath,
           tokensPath: detected.tokensPath,
         );
+      } else if (detected.modelType == OfflineSttModelType.tinyAsr) {
+        await notifier.importTinyAsrFile(detected.singleModelPath);
       } else {
         await notifier.importSingleModelFiles(
           modelType: detected.modelType!,
@@ -408,9 +410,15 @@ class _AssistantSettingsSheetState
                       ),
                       if (config.hasConfiguredSttFiles)
                         Text(
-                          config.sttModelType == OfflineSttModelType.whisper
-                              ? '${p.basename(config.sttEncoderPath)} · ${p.basename(config.sttTokensPath)}'
-                              : '${p.basename(config.sttSingleModelPath)} · ${p.basename(config.sttTokensPath)}',
+                          switch (config.sttModelType) {
+                            OfflineSttModelType.whisper =>
+                              '${p.basename(config.sttEncoderPath)} · ${p.basename(config.sttTokensPath)}',
+                            OfflineSttModelType.tinyAsr =>
+                              '${p.basename(config.sttSingleModelPath)} · TinyASR',
+                            OfflineSttModelType.senseVoice ||
+                            OfflineSttModelType.paraformer =>
+                              '${p.basename(config.sttSingleModelPath)} · ${p.basename(config.sttTokensPath)}',
+                          },
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
@@ -441,7 +449,9 @@ class _AssistantSettingsSheetState
           ),
           const SizedBox(height: 8),
           Text(
-            l10n.assistantSttAccuracyHint,
+            config.sttModelType == OfflineSttModelType.tinyAsr
+                ? l10n.assistantTinyAsrLanguageHint
+                : l10n.assistantSttAccuracyHint,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

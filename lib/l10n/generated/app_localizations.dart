@@ -2525,7 +2525,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantSttSection.
   ///
   /// In en, this message translates to:
-  /// **'Embedded Offline Speech (sherpa-onnx)'**
+  /// **'Offline speech recognition'**
   String get assistantSttSection;
 
   /// No description provided for @assistantSttModelType.
@@ -2549,7 +2549,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantSttAccuracyHint.
   ///
   /// In en, this message translates to:
-  /// **'Tip: for better Arabic accuracy, use Whisper Small and choose Arabic or English explicitly instead of Auto.'**
+  /// **'Tip: choose Arabic or English explicitly. Whisper Small favors accuracy; TinyASR is much smaller and faster on low-memory phones.'**
   String get assistantSttAccuracyHint;
 
   /// No description provided for @assistantImportFolder.
@@ -2573,7 +2573,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantImportSttHint.
   ///
   /// In en, this message translates to:
-  /// **'Select all downloaded model files together (Whisper: encoder, decoder, tokens; SenseVoice: model, tokens).'**
+  /// **'Select all downloaded model files together (Whisper: encoder, decoder, tokens; SenseVoice: model, tokens; TinyASR: the .tzf.gz file).'**
   String get assistantImportSttHint;
 
   /// No description provided for @assistantImportLlmHint.
@@ -2687,7 +2687,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantModelImportFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not find valid ONNX + tokens.txt files'**
+  /// **'Could not find valid speech model files (ONNX + tokens.txt, or TinyASR .tzf / .tzf.gz)'**
   String get assistantModelImportFailed;
 
   /// No description provided for @assistantLlmSection.
@@ -2784,6 +2784,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Previous period'**
   String get assistantPreviousPeriod;
+
+  /// No description provided for @assistantTinyAsrLanguageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'TinyASR recognizes one language per model. Import the Arabic file for Arabic or the English file for English, and select the matching language explicitly; the VAD helper is bundled.'**
+  String get assistantTinyAsrLanguageHint;
 
   /// No description provided for @assistantMicPermissionDenied.
   ///
