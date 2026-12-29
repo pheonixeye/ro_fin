@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+
 import '../models/account.dart';
 import '../models/category.dart';
 import '../models/enums.dart';
@@ -125,20 +127,112 @@ abstract final class LocalLlmSchema {
           currencyCode: context.currencyCode,
         ) !=
         null;
-    final wantsReport = !hasAmount && _looksLikeReport(normalizedInput);
+    final parsedComparison = BilingualParser.extractComparisonRanges(
+      input,
+      context.now,
+    );
+    final parsedRange = BilingualParser.extractDateRange(input, context.now);
+    final looksLikeAdd = _containsAny(normalizedInput, const <String>[
+      'add',
+      'log',
+      'record',
+      'spent',
+      'spend',
+      'paid',
+      'pay',
+      'received',
+      'earned',
+      'bought',
+      'buy',
+      'transfer',
+      'transferred',
+      'moved',
+      'اضف',
+      'ضيف',
+      'سجل',
+      'صرفت',
+      'دفعت',
+      'استلمت',
+      'قبضت',
+      'حولت',
+      'نقلت',
+      'اشتريت',
+      'بعت',
+    ]);
+    final strongQuery = _containsAny(normalizedInput, const <String>[
+      'how much',
+      'how many',
+      'what did i spend',
+      'what did i earn',
+      'total',
+      'sum',
+      'average',
+      'avg',
+      'count',
+      'breakdown',
+      'compare',
+      'show',
+      'list',
+      'find',
+      'search',
+      'highest',
+      'lowest',
+      'max',
+      'min',
+      'over',
+      'above',
+      'under',
+      'below',
+      'between',
+      'كام',
+      'كم',
+      'اجمالي',
+      'متوسط',
+      'قارن',
+      'اعرض',
+      'عرض',
+      'فوق',
+      'اكتر من',
+      'اكثر من',
+      'اقل من',
+      'تحت',
+    ]);
+    final queryNoun = _containsAny(normalizedInput, const <String>[
+      'expense',
+      'expenses',
+      'spending',
+      'income',
+      'transactions',
+      'transaction',
+      'balance',
+      'balances',
+      'sales',
+      'مصروف',
+      'مصروفات',
+      'مصاريف',
+      'دخل',
+      'معاملات',
+      'رصيد',
+      'مبيعات',
+    ]);
+    final wantsReport = _looksLikeReport(normalizedInput);
     final wantsQuery =
-        !hasAmount &&
         !wantsReport &&
-        (_looksLikeQuery(normalizedInput) ||
-            BilingualParser.extractComparisonRanges(input, context.now) !=
-                null ||
-            BilingualParser.extractDateRange(input, context.now) != null);
+        ((!hasAmount &&
+                (_looksLikeQuery(normalizedInput) ||
+                    parsedComparison != null ||
+                    parsedRange != null)) ||
+            (hasAmount &&
+                (strongQuery ||
+                    (!looksLikeAdd &&
+                        (queryNoun ||
+                            parsedComparison != null ||
+                            parsedRange != null)))));
     final requestedComparison = (wantsQuery || wantsReport)
-        ? BilingualParser.extractComparisonRanges(input, context.now)
+        ? parsedComparison
         : null;
     final requestedRange = (wantsQuery || wantsReport)
-        ? (requestedComparison?.current.range ??
-              BilingualParser.extractDateRange(input, context.now)?.range)
+        ? (requestedComparison?.current.range ?? parsedRange?.range)
         : null;
     final includeBothNames = input.isEmpty || (hasArabic && hasLatin);
     String names(String en, String ar) {
@@ -173,18 +267,6 @@ abstract final class LocalLlmSchema {
     final exampleIncomeCategoryId =
         incomeCategories.where((c) => c.id == 'cat_salary').firstOrNull?.id ??
         (incomeCategories.isNotEmpty ? incomeCategories.first.id : '');
-    final lastMonthStart = dateKey(
-      DateTime(context.now.year, context.now.month - 1, 1),
-    );
-    final lastMonthEnd = dateKey(
-      DateTime(context.now.year, context.now.month, 0),
-    );
-    final thisMonthStart = dateKey(
-      DateTime(context.now.year, context.now.month, 1),
-    );
-    final thisMonthEnd = dateKey(
-      DateTime(context.now.year, context.now.month + 1, 0),
-    );
     final categoryLines = <String>[
       if (expenseCategories.isNotEmpty)
         'Expense categories: ${expenseCategories.map(categoryLine).join('; ')}',
@@ -213,41 +295,130 @@ abstract final class LocalLlmSchema {
     }
 
     final queryType = typeHint == TxnType.income ? 'income' : 'expense';
-    final lastMonth = _mentionsLastMonth(normalizedInput);
-    final fallbackStart = lastMonth ? lastMonthStart : thisMonthStart;
-    final fallbackEnd = lastMonth ? lastMonthEnd : thisMonthEnd;
-    final queryStart =
-        requestedRange?.startDateKey ??
-        (requestedRange?.endDateKey != null ? '2000-01-01' : fallbackStart);
-    final queryEnd =
-        requestedRange?.endDateKey ??
-        (requestedRange?.startDateKey != null
-            ? dateKey(context.now)
-            : fallbackEnd);
+    final queryStart = requestedRange?.startDateKey;
+    final queryEnd = requestedRange?.endDateKey;
+    final requestedPeriodCode =
+        requestedRange?.periodCode ??
+        (requestedRange != null ? 'custom' : null);
     final comparisonRange =
         requestedComparison?.previous?.range ??
         (requestedComparison != null
             ? BilingualParser.previousRange(requestedComparison.current.range)
             : null);
     final wantsPeriod = wantsQuery || wantsReport;
-    final periodSection = wantsPeriod
-        ? '\nRequested period: $queryStart..$queryEnd. Use these exact startDateKey and endDateKey values.'
+    String exampleUtterance({required bool report, required bool arabic}) {
+      final code = requestedPeriodCode ?? 'this_month';
+      if (report) {
+        return switch (code) {
+          'last_week' =>
+            arabic
+                ? 'اعمل تقرير الأسبوع الماضي'
+                : 'give me a report for last week',
+          'this_week' =>
+            arabic
+                ? 'اعمل تقرير هذا الأسبوع'
+                : 'give me a report for this week',
+          'last_month' =>
+            arabic
+                ? 'اعمل تقرير الشهر الماضي'
+                : 'give me a report for last month',
+          'last_7_days' =>
+            arabic
+                ? 'اعمل تقرير آخر 7 أيام'
+                : 'give me a report for the last 7 days',
+          'last_quarter' =>
+            arabic
+                ? 'اعمل تقرير الربع الماضي'
+                : 'give me a report for last quarter',
+          'this_quarter' =>
+            arabic
+                ? 'اعمل تقرير هذا الربع'
+                : 'give me a report for this quarter',
+          'last_year' =>
+            arabic
+                ? 'اعمل تقرير السنة الماضية'
+                : 'give me a report for last year',
+          'this_year' =>
+            arabic ? 'اعمل تقرير هذه السنة' : 'give me a report for this year',
+          'today' => arabic ? 'اعمل تقرير اليوم' : 'give me a report for today',
+          'yesterday' =>
+            arabic ? 'اعمل تقرير أمس' : 'give me a report for yesterday',
+          _ =>
+            arabic ? 'اعمل تقرير الشهر ده' : 'give me a report for this month',
+        };
+      }
+      return switch (code) {
+        'last_week' =>
+          arabic
+              ? 'صرفت كام الأسبوع الماضي؟'
+              : 'how much did I spend last week?',
+        'this_week' =>
+          arabic ? 'صرفت كام هذا الأسبوع؟' : 'how much did I spend this week?',
+        'last_month' =>
+          arabic
+              ? 'صرفت كام الشهر اللي فات؟'
+              : 'how much did I spend last month?',
+        'last_7_days' =>
+          arabic
+              ? 'صرفت كام آخر 7 أيام؟'
+              : 'how much did I spend in the last 7 days?',
+        'last_quarter' =>
+          arabic
+              ? 'صرفت كام الربع الماضي؟'
+              : 'how much did I spend last quarter?',
+        'this_quarter' =>
+          arabic ? 'صرفت كام هذا الربع؟' : 'how much did I spend this quarter?',
+        'last_year' =>
+          arabic
+              ? 'صرفت كام السنة الماضية؟'
+              : 'how much did I spend last year?',
+        'this_year' =>
+          arabic ? 'صرفت كام هذه السنة؟' : 'how much did I spend this year?',
+        _ => arabic ? 'صرفت كام الشهر ده؟' : 'how much did I spend this month?',
+      };
+    }
+
+    final periodSection = !wantsPeriod
+        ? ''
+        : requestedRange != null
+        ? '\nRequested period: ${queryStart ?? '...'}..${queryEnd ?? '...'} (${requestedPeriodCode ?? 'custom'}). Use these exact startDateKey and endDateKey values.'
               '${comparisonRange == null ? '' : '\nComparison period: ${comparisonRange.startDateKey}..${comparisonRange.endDateKey}. Set comparisonStartDateKey and comparisonEndDateKey to these values.'}'
+        : '\nNo period was resolved by the deterministic parser. If the user named a relative period, set "period" to one of the canonical codes and leave startDateKey/endDateKey null; use "custom" with dates only for explicit dates. Never default to a month.';
+    final dateRule = !wantsPeriod
+        ? '- Dates: YYYY-MM-DD; add dateKey defaults to $today.'
+        : requestedRange != null
+        ? '- Query/report: startDateKey=${queryStart ?? 'null'}, endDateKey=${queryEnd ?? 'null'}, period=${requestedPeriodCode ?? 'custom'}; amount null; note "".'
+        : '- Query/report: amount null; note ""; use "period" for relative periods (or "custom" plus dates only for explicit dates).';
+    final periodRule = wantsPeriod
+        ? '\n- Period: use period (today|yesterday|this_week|last_week|this_month|last_month|this_quarter|last_quarter|this_year|last_year|last_7_days|last_30_days|all_time|custom) for relative dates; set startDateKey/endDateKey only for explicit or custom dates. Never replace a requested week with a month.'
         : '';
-    final dateRule = wantsPeriod
-        ? '- Query/report: startDateKey=$queryStart, endDateKey=$queryEnd; amount null; note "".'
-        : '- Dates: YYYY-MM-DD; add dateKey defaults to $today.';
-    String queryExample({required String utterance, required bool report}) {
+    final reportRule = wantsReport
+        ? '\n- Report: optional accountId/categoryId/type filters, groupBy (none|category|space|account|month|week|day|quarter|year), minAmount/maxAmount/noteQuery, includeComparison/includeBudgets flags (default true).'
+        : '';
+
+    String queryExample({
+      required String utterance,
+      required bool report,
+      required String periodCode,
+      String? startDateKey,
+      String? endDateKey,
+    }) {
       final type = report ? 'null' : '"$queryType"';
       final metric = report ? 'null' : '"sum"';
       final intent = report ? 'report' : 'aggregate';
+      final startField = startDateKey == null ? 'null' : '"$startDateKey"';
+      final endField = endDateKey == null ? 'null' : '"$endDateKey"';
       final comparisonFields = comparisonRange == null
           ? ''
           : report
           ? ',"comparisonStartDateKey":"${comparisonRange.startDateKey}","comparisonEndDateKey":"${comparisonRange.endDateKey}"'
           : ',"comparePreviousPeriod":true,"comparisonStartDateKey":"${comparisonRange.startDateKey}","comparisonEndDateKey":"${comparisonRange.endDateKey}"';
-      return '"$utterance" => {"intent":"$intent","type":$type,"amount":null,"spaceId":"$activeSpaceId","accountId":null,"toAccountId":null,"categoryId":null,"dateKey":null,"note":"","metric":$metric,"groupBy":"none","startDateKey":"$queryStart","endDateKey":"$queryEnd"$comparisonFields,"latestOnly":false}';
+      return '"$utterance" => {"intent":"$intent","type":$type,"amount":null,"spaceId":"$activeSpaceId","accountId":null,"toAccountId":null,"categoryId":null,"dateKey":null,"note":"","metric":$metric,"groupBy":"none","period":"$periodCode","startDateKey":$startField,"endDateKey":$endField$comparisonFields,"latestOnly":false}';
     }
+
+    final examplePeriodCode = requestedPeriodCode ?? 'this_month';
+    final exampleStart = requestedRange == null ? null : queryStart;
+    final exampleEnd = requestedRange == null ? null : queryEnd;
 
     final includeArabicExamples = input.isEmpty || hasArabic;
     final includeEnglishExamples = input.isEmpty || hasLatin;
@@ -260,26 +431,37 @@ abstract final class LocalLlmSchema {
     final examples = <String>[
       if (wantsReport) ...[
         if (includeArabicExamples)
-          queryExample(utterance: 'تقرير الشهر ده', report: true),
+          queryExample(
+            utterance: exampleUtterance(report: true, arabic: true),
+            report: true,
+            periodCode: examplePeriodCode,
+            startDateKey: exampleStart,
+            endDateKey: exampleEnd,
+          ),
         if (includeEnglishExamples)
           queryExample(
-            utterance: 'give me a report for this month',
+            utterance: exampleUtterance(report: true, arabic: false),
             report: true,
+            periodCode: examplePeriodCode,
+            startDateKey: exampleStart,
+            endDateKey: exampleEnd,
           ),
       ] else if (wantsQuery) ...[
         if (includeArabicExamples)
           queryExample(
-            utterance: lastMonth
-                ? 'صرفت كام الشهر اللي فات؟'
-                : 'صرفت كام الشهر ده؟',
+            utterance: exampleUtterance(report: false, arabic: true),
             report: false,
+            periodCode: examplePeriodCode,
+            startDateKey: exampleStart,
+            endDateKey: exampleEnd,
           ),
         if (includeEnglishExamples)
           queryExample(
-            utterance: lastMonth
-                ? 'how much did I spend last month?'
-                : 'how much did I spend this month?',
+            utterance: exampleUtterance(report: false, arabic: false),
             report: false,
+            periodCode: examplePeriodCode,
+            startDateKey: exampleStart,
+            endDateKey: exampleEnd,
           ),
       ] else ...[
         if (accounts.length > 1 &&
@@ -363,9 +545,8 @@ Rules:
 - Copy IDs exactly from the lists. Never invent IDs, use names as IDs, or output "string".
 - note = the user's merchant/description as written; never "string".
 $dateRule
-- transfer: accountId=source, toAccountId=destination, must differ; categoryId and toAccountId are null otherwise.
+- transfer: accountId=source, toAccountId=destination, must differ; categoryId and toAccountId are null otherwise.$periodRule$reportRule
 - Comparison: comparePreviousPeriod=true compares with the previous equal period; compareSpaces=true only for personal vs business; optional comparisonStartDateKey/comparisonEndDateKey for a second explicit period.
-- Report: optional accountId/categoryId/type filters and includeComparison/includeBudgets flags (default true).
 - Use the active space unless the user names another space or the category belongs to another space.
 - For queries/reports, set categoryId/accountId when the user names them; use the likely category when it fits.
 - Unclear command: {"intent":"help"}.
@@ -484,16 +665,6 @@ ${examples.join('\n')}
     ]);
   }
 
-  static bool _mentionsLastMonth(String normalized) {
-    return _containsAny(normalized, const <String>[
-      'last month',
-      'previous month',
-      'الشهر اللي فات',
-      'الشهر الماضي',
-      'الشهر السابق',
-    ]);
-  }
-
   static Category? _likelyCategory(
     String input,
     List<Category> categories, {
@@ -605,7 +776,37 @@ ${examples.join('\n')}
     final type = _readType(map['type']);
     final amountMinor = _readAmountMinor(map['amount'], context.currencyCode);
     final note = _cleanNote(map['note']);
-    final dateRange = _buildDateRange(start.value, end.value);
+    var dateRange = _buildDateRange(
+      start.value,
+      end.value,
+      source: AiPeriodSource.llm,
+    );
+    final periodCode = _readPeriodCode(map['period']);
+    if (dateRange == null && periodCode != null) {
+      final extracted = BilingualParser.extractCanonicalPeriod(
+        periodCode,
+        context.now,
+      );
+      if (extracted != null) {
+        dateRange = extracted.range.copyWith(source: AiPeriodSource.llm);
+      }
+    }
+    var minAmountMinor = _readAmountMinor(
+      map['minAmount'],
+      context.currencyCode,
+    );
+    var maxAmountMinor = _readAmountMinor(
+      map['maxAmount'],
+      context.currencyCode,
+    );
+    if (minAmountMinor != null &&
+        maxAmountMinor != null &&
+        minAmountMinor > maxAmountMinor) {
+      final swap = minAmountMinor;
+      minAmountMinor = maxAmountMinor;
+      maxAmountMinor = swap;
+    }
+    final noteQuery = _cleanNote(map['noteQuery']);
     var compareStart = _readDateKey(map['comparisonStartDateKey']);
     var compareEnd = _readDateKey(map['comparisonEndDateKey']);
     if (strictFilters && (!compareStart.ok || !compareEnd.ok)) {
@@ -728,8 +929,10 @@ ${examples.join('\n')}
             spaceId: space.value ?? context.activeSpaceId,
             accountId: account.value,
             categoryId: category.value,
-            dateRange:
-                dateRange ?? BilingualParser.defaultMonthRange(context.now),
+            dateRange: dateRange,
+            minAmountMinor: minAmountMinor,
+            maxAmountMinor: maxAmountMinor,
+            noteQuery: noteQuery.isEmpty ? null : noteQuery,
           ),
           rawInput: rawInput,
           engineSource: engineSource,
@@ -742,12 +945,15 @@ ${examples.join('\n')}
         }
         return AiReportCommand(
           spaceId: space.value ?? context.activeSpaceId,
-          dateRange:
-              dateRange ?? BilingualParser.defaultMonthRange(context.now),
+          dateRange: dateRange,
           comparisonDateRange: comparisonDateRange,
           accountId: account.value,
           categoryId: category.value,
           type: type,
+          noteQuery: noteQuery.isEmpty ? null : noteQuery,
+          minAmountMinor: minAmountMinor,
+          maxAmountMinor: maxAmountMinor,
+          groupBy: _readGroupBy(map['groupBy']),
           includeComparison: map['includeComparison'] != false,
           includeBudgets: map['includeBudgets'] != false,
           rawInput: rawInput,
@@ -760,7 +966,11 @@ ${examples.join('\n')}
     return null;
   }
 
-  static AiDateRange? _buildDateRange(String? start, String? end) {
+  static AiDateRange? _buildDateRange(
+    String? start,
+    String? end, {
+    AiPeriodSource source = AiPeriodSource.llm,
+  }) {
     if (start == null && end == null) {
       return null;
     }
@@ -769,7 +979,27 @@ ${examples.join('\n')}
       endDateKey: end,
       labelEn: '${start ?? '...'} → ${end ?? '...'}',
       labelAr: '${start ?? '...'} ← ${end ?? '...'}',
+      source: source,
     );
+  }
+
+  static String? _readPeriodCode(Object? raw) {
+    if (raw == null) {
+      return null;
+    }
+    final text = raw
+        .toString()
+        .trim()
+        .toLowerCase()
+        .replaceAll('-', '_')
+        .replaceAll(' ', '_');
+    if (text.isEmpty || text == 'null' || text == 'none') {
+      return null;
+    }
+    if (text == 'custom') {
+      return 'custom';
+    }
+    return BilingualParser.canonicalPeriodCodes.contains(text) ? text : null;
   }
 
   static Map<String, dynamic>? _decodeJsonObject(String jsonText) {
@@ -909,6 +1139,9 @@ ${examples.join('\n')}
       'space' => AiGroupBy.space,
       'account' => AiGroupBy.account,
       'month' => AiGroupBy.month,
+      'week' => AiGroupBy.week,
+      'quarter' => AiGroupBy.quarter,
+      'year' => AiGroupBy.year,
       'day' => AiGroupBy.day,
       _ => AiGroupBy.none,
     };
@@ -986,12 +1219,19 @@ class HybridLocalAiEngine implements LocalAiEngine {
       return nluResult;
     }
 
+    final systemPrompt = LocalLlmSchema.buildSystemPrompt(
+      context,
+      userInput: input,
+    );
     final jsonOutput = await _llm.completeJson(
-      systemPrompt: LocalLlmSchema.buildSystemPrompt(context, userInput: input),
+      systemPrompt: systemPrompt,
       userInput: input,
     );
 
     if (jsonOutput == null) {
+      if (kDebugMode) {
+        debugPrint('[assistant] LLM returned no output for: $input');
+      }
       return nluResult;
     }
 
@@ -1001,6 +1241,12 @@ class HybridLocalAiEngine implements LocalAiEngine {
       context: context,
       engineSource: 'local_llm',
     );
+    if (kDebugMode) {
+      debugPrint(
+        '[assistant] input="$input" nlu=${nluResult.runtimeType} '
+        'llm=${llmParsed?.runtimeType ?? 'invalid'} raw=$jsonOutput',
+      );
+    }
     if (llmParsed == null) {
       return nluResult;
     }
@@ -1014,9 +1260,9 @@ class HybridLocalAiEngine implements LocalAiEngine {
       if (nluResult is AiReportCommand && llmParsed is AiReportCommand) {
         return _mergeReport(nluResult, llmParsed, input, context);
       }
-      return llmParsed is AiAggregateCommand || llmParsed is AiReportCommand
-          ? llmParsed
-          : nluResult;
+      // Never let a small model switch a confidently parsed query into a
+      // report (or vice versa); keep the deterministic command and its dates.
+      return nluResult;
     }
     return llmParsed;
   }
@@ -1075,6 +1321,8 @@ class HybridLocalAiEngine implements LocalAiEngine {
         accountId: nlu.filter.accountId ?? llm.filter.accountId,
         dateRange:
             ranges.current ?? llm.filter.dateRange ?? nlu.filter.dateRange,
+        minAmountMinor: nlu.filter.minAmountMinor ?? llm.filter.minAmountMinor,
+        maxAmountMinor: nlu.filter.maxAmountMinor ?? llm.filter.maxAmountMinor,
         noteQuery: nlu.filter.noteQuery ?? llm.filter.noteQuery,
       ),
       rawInput: input,
@@ -1101,6 +1349,10 @@ class HybridLocalAiEngine implements LocalAiEngine {
       accountId: nlu.accountId ?? llm.accountId,
       categoryId: nlu.categoryId ?? llm.categoryId,
       type: nlu.type ?? llm.type,
+      noteQuery: nlu.noteQuery ?? llm.noteQuery,
+      minAmountMinor: nlu.minAmountMinor ?? llm.minAmountMinor,
+      maxAmountMinor: nlu.maxAmountMinor ?? llm.maxAmountMinor,
+      groupBy: nlu.groupBy != AiGroupBy.none ? nlu.groupBy : llm.groupBy,
       includeComparison: nlu.includeComparison && llm.includeComparison,
       includeBudgets: nlu.includeBudgets && llm.includeBudgets,
       rawInput: input,

@@ -42,7 +42,9 @@ enum AiAggregateMetric {
   list,
 }
 
-enum AiGroupBy { none, category, space, account, month, day }
+enum AiGroupBy { none, category, space, account, month, week, quarter, year, day }
+
+enum AiPeriodSource { userInput, deterministic, llm, defaultFallback }
 
 class AiDateRange {
   const AiDateRange({
@@ -51,6 +53,8 @@ class AiDateRange {
     required this.labelEn,
     required this.labelAr,
     this.monthKey,
+    this.periodCode,
+    this.source = AiPeriodSource.deterministic,
   });
 
   final String? startDateKey;
@@ -58,6 +62,34 @@ class AiDateRange {
   final String labelEn;
   final String labelAr;
   final String? monthKey;
+
+  /// Canonical period identifier such as [last_week] or [this_month], when
+  /// the range came from a recognized relative period.
+  final String? periodCode;
+
+  /// Where this range came from. A [defaultFallback] range was not explicitly
+  /// requested by the user.
+  final AiPeriodSource source;
+
+  AiDateRange copyWith({
+    String? startDateKey,
+    String? endDateKey,
+    String? labelEn,
+    String? labelAr,
+    String? monthKey,
+    String? periodCode,
+    AiPeriodSource? source,
+  }) {
+    return AiDateRange(
+      startDateKey: startDateKey ?? this.startDateKey,
+      endDateKey: endDateKey ?? this.endDateKey,
+      labelEn: labelEn ?? this.labelEn,
+      labelAr: labelAr ?? this.labelAr,
+      monthKey: monthKey ?? this.monthKey,
+      periodCode: periodCode ?? this.periodCode,
+      source: source ?? this.source,
+    );
+  }
 
   String localizedLabel(String locale) => locale == 'ar' ? labelAr : labelEn;
 
@@ -253,6 +285,10 @@ class AiReportCommand extends AiParsedCommand {
     this.accountId,
     this.categoryId,
     this.type,
+    this.noteQuery,
+    this.minAmountMinor,
+    this.maxAmountMinor,
+    this.groupBy = AiGroupBy.none,
     this.includeComparison = true,
     this.includeBudgets = true,
     required super.rawInput,
@@ -265,6 +301,10 @@ class AiReportCommand extends AiParsedCommand {
   final String? accountId;
   final String? categoryId;
   final TxnType? type;
+  final String? noteQuery;
+  final int? minAmountMinor;
+  final int? maxAmountMinor;
+  final AiGroupBy groupBy;
   final bool includeComparison;
   final bool includeBudgets;
 }
@@ -324,10 +364,36 @@ class AiSpaceSummary {
   int get netMinor => incomeMinor - expenseMinor;
 }
 
+class AiPeriodBreakdown {
+  const AiPeriodBreakdown({
+    required this.bucketKey,
+    required this.labelEn,
+    required this.labelAr,
+    required this.incomeMinor,
+    required this.expenseMinor,
+    required this.transferMinor,
+    required this.count,
+  });
+
+  final String bucketKey;
+  final String labelEn;
+  final String labelAr;
+  final int incomeMinor;
+  final int expenseMinor;
+  final int transferMinor;
+  final int count;
+
+  int get netMinor => incomeMinor - expenseMinor;
+
+  String localizedLabel(String locale) => locale == 'ar' ? labelAr : labelEn;
+}
+
 class AiFinancialReport {
   const AiFinancialReport({
     required this.periodLabelEn,
     required this.periodLabelAr,
+    this.periodStartDateKey,
+    this.periodEndDateKey,
     required this.spaceId,
     required this.spaceLabelEn,
     required this.spaceLabelAr,
@@ -346,10 +412,14 @@ class AiFinancialReport {
     this.previousExpenseMinor,
     this.previousPeriodLabelEn,
     this.previousPeriodLabelAr,
+    this.groupBy = AiGroupBy.none,
+    this.periodBreakdown = const <AiPeriodBreakdown>[],
   });
 
   final String periodLabelEn;
   final String periodLabelAr;
+  final String? periodStartDateKey;
+  final String? periodEndDateKey;
   final String spaceId;
   final String spaceLabelEn;
   final String spaceLabelAr;
@@ -368,6 +438,8 @@ class AiFinancialReport {
   final int? previousExpenseMinor;
   final String? previousPeriodLabelEn;
   final String? previousPeriodLabelAr;
+  final AiGroupBy groupBy;
+  final List<AiPeriodBreakdown> periodBreakdown;
 
   String? localizedPreviousPeriod(String locale) =>
       locale == 'ar' ? previousPeriodLabelAr : previousPeriodLabelEn;
@@ -411,6 +483,8 @@ class AiAggregatePayload extends AiPayload {
     required this.currencyCode,
     required this.periodLabelEn,
     required this.periodLabelAr,
+    this.periodStartDateKey,
+    this.periodEndDateKey,
     required this.spaceLabelEn,
     required this.spaceLabelAr,
     required this.totalMinor,
@@ -434,6 +508,8 @@ class AiAggregatePayload extends AiPayload {
   final String currencyCode;
   final String periodLabelEn;
   final String periodLabelAr;
+  final String? periodStartDateKey;
+  final String? periodEndDateKey;
   final String spaceLabelEn;
   final String spaceLabelAr;
   final int totalMinor;

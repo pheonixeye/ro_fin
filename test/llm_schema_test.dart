@@ -152,6 +152,28 @@ void main() {
       expect(report, isNot(contains('"intent":"add"')));
     });
 
+    test(
+      'prompt uses requested week dates and never invents a month fallback',
+      () {
+        final week = LocalLlmSchema.buildSystemPrompt(
+          _context(),
+          userInput: 'report for last week',
+        );
+        expect(week, contains('Requested period: 2026-11-30..2026-12-06'));
+        expect(week, contains('"intent":"report"'));
+        expect(week, contains('"startDateKey":"2026-11-30"'));
+        expect(week, contains('"endDateKey":"2026-12-06"'));
+
+        final unknown = LocalLlmSchema.buildSystemPrompt(
+          _context(),
+          userInput: 'give me a report for some unclear timeframe',
+        );
+        expect(unknown, isNot(contains('Requested period: 2026-12-')));
+        expect(unknown, contains('Never default to a month'));
+        expect(unknown, contains('period'));
+      },
+    );
+
     test('keeps Arabic and English examples for untyped input', () {
       final prompt = LocalLlmSchema.buildSystemPrompt(_context());
 
@@ -386,7 +408,7 @@ void main() {
       );
     });
 
-    test('falls back to the current month for a report without dates', () {
+    test('leaves missing report dates unresolved for the executor', () {
       final parsed = _parse(
         _commandJson(<String, Object?>{
           'intent': 'report',
@@ -400,7 +422,60 @@ void main() {
       );
 
       expect(parsed, isA<AiReportCommand>());
-      expect((parsed! as AiReportCommand).dateRange, isNotNull);
+      expect((parsed! as AiReportCommand).dateRange, isNull);
+      expect((parsed as AiReportCommand).groupBy, AiGroupBy.none);
+    });
+
+    test('resolves a canonical period code from the model', () {
+      final parsed = _parse(
+        _commandJson(<String, Object?>{
+          'intent': 'report',
+          'type': null,
+          'amount': null,
+          'spaceId': 'all',
+          'accountId': null,
+          'categoryId': null,
+          'dateKey': null,
+          'note': '',
+          'period': 'last_week',
+          'startDateKey': null,
+          'endDateKey': null,
+        }),
+        rawInput: 'weekly report',
+      );
+      expect(parsed, isA<AiReportCommand>());
+      final report = parsed! as AiReportCommand;
+      expect(report.dateRange?.startDateKey, '2026-11-30');
+      expect(report.dateRange?.endDateKey, '2026-12-06');
+      expect(report.dateRange?.source, AiPeriodSource.llm);
+      expect(report.dateRange?.periodCode, 'last_week');
+    });
+
+    test('parses report granularity, amount filters and note search', () {
+      final parsed = _parse(
+        _commandJson(<String, Object?>{
+          'intent': 'report',
+          'type': 'expense',
+          'amount': null,
+          'spaceId': 'all',
+          'accountId': null,
+          'categoryId': null,
+          'dateKey': null,
+          'note': '',
+          'period': 'last_week',
+          'groupBy': 'day',
+          'minAmount': 50,
+          'maxAmount': 500,
+          'noteQuery': 'coffee',
+        }),
+        rawInput: 'report last week by day over 50 up to 500 coffee',
+      );
+      expect(parsed, isA<AiReportCommand>());
+      final report = parsed! as AiReportCommand;
+      expect(report.groupBy, AiGroupBy.day);
+      expect(report.minAmountMinor, 5000);
+      expect(report.maxAmountMinor, 50000);
+      expect(report.noteQuery, 'coffee');
     });
 
     test('rejects unknown intents and archived records', () {

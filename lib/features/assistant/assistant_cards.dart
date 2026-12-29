@@ -624,6 +624,13 @@ class AssistantAggregateCard extends StatelessWidget {
               runSpacing: 6,
               children: <Widget>[
                 _MetaChip(label: payload.localizedPeriod(locale)),
+                if (_periodBoundsLabel(
+                      payload.periodStartDateKey,
+                      payload.periodEndDateKey,
+                      locale,
+                    )
+                    case final bounds when bounds.isNotEmpty)
+                  _MetaChip(label: bounds),
                 _MetaChip(label: payload.localizedSpace(locale)),
               ],
             ),
@@ -881,6 +888,21 @@ class _AssistantReportCardState extends ConsumerState<AssistantReportCard> {
                 ),
               ],
             ),
+            if (_periodBoundsLabel(
+                  report.periodStartDateKey,
+                  report.periodEndDateKey,
+                  locale,
+                )
+                case final bounds when bounds.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, left: 32),
+                child: Text(
+                  bounds,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(12),
@@ -930,6 +952,23 @@ class _AssistantReportCardState extends ConsumerState<AssistantReportCard> {
                 report.previousExpenseMinor != null) ...<Widget>[
               const SizedBox(height: 8),
               _PreviousReportPeriod(report: report, locale: locale),
+            ],
+            if (report.periodBreakdown.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 14),
+              Text(
+                l10n.assistantPeriodBreakdown,
+                style: theme.textTheme.labelLarge,
+              ),
+              const SizedBox(height: 8),
+              for (final bucket in report.periodBreakdown)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _PeriodBreakdownRow(
+                    bucket: bucket,
+                    currencyCode: report.currencyCode,
+                    locale: locale,
+                  ),
+                ),
             ],
             if (report.spaceSummaries.length > 1) ...<Widget>[
               const SizedBox(height: 14),
@@ -1011,6 +1050,102 @@ class _AssistantReportCardState extends ConsumerState<AssistantReportCard> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+String _periodBoundsLabel(String? start, String? end, String locale) {
+  if (start == null && end == null) {
+    return '';
+  }
+  if (start != null && end != null) {
+    if (start == end) {
+      return formatDateKey(start, locale);
+    }
+    return '${formatDateKey(start, locale)} – ${formatDateKey(end, locale)}';
+  }
+  if (start != null) {
+    return '${formatDateKey(start, locale)} →';
+  }
+  return '→ ${formatDateKey(end!, locale)}';
+}
+
+class _PeriodBreakdownRow extends StatelessWidget {
+  const _PeriodBreakdownRow({
+    required this.bucket,
+    required this.currencyCode,
+    required this.locale,
+  });
+
+  final AiPeriodBreakdown bucket;
+  final String currencyCode;
+  final String locale;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final moneyLocale = locale == 'ar' ? 'ar_EG' : 'en_US';
+    final net = bucket.netMinor;
+    final netColor = net >= 0
+        ? AppColors.incomeFor(theme.brightness)
+        : AppColors.expenseFor(theme.brightness);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  bucket.localizedLabel(locale),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${bucket.count}',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            children: <Widget>[
+              Text(
+                '${l10n.income}: ${formatMoney(bucket.incomeMinor, currencyCode, locale: moneyLocale)}',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: AppColors.incomeFor(theme.brightness),
+                ),
+              ),
+              Text(
+                '${l10n.expenses}: ${formatMoney(bucket.expenseMinor, currencyCode, locale: moneyLocale)}',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: AppColors.expenseFor(theme.brightness),
+                ),
+              ),
+              Text(
+                '${l10n.net}: ${formatMoney(net, currencyCode, locale: moneyLocale)}',
+                style: theme.textTheme.labelSmall?.copyWith(color: netColor),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

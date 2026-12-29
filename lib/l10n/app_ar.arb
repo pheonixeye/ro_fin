@@ -447,6 +447,7 @@
   "assistantChange": "التغير",
   "assistantPreviousPeriod": "الفترة السابقة",
   "assistantTinyAsrLanguageHint": "يتعرف TinyASR على لغة واحدة لكل نموذج. استورد ملف العربية للعربية أو ملف الإنجليزية للإنجليزية، واختر اللغة المطابقة صراحةً؛ ملف VAD مضمّن.",
+  "assistantPeriodBreakdown": "تفصيل الفترة",
   "assistantMicPermissionDenied": "يلزم إذن الميكروفون لاستخدام الأوامر الصوتية.",
   "assistantRecordingTooShort": "التسجيل قصير جداً. تحدث لفترة أطول قليلاً.",
   "assistantNoSpeechDetected": "لم يتم التعرف على كلام. حاول التحدث بوضوح أو الكتابة.",

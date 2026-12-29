@@ -102,12 +102,35 @@ const String kRofinCommandJsonSchema = r'''
       "anyOf": [{"type": "string"}, {"type": "null"}]
     },
     "latestOnly": {"type": "boolean"},
+    "period": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "today", "yesterday", "this_week", "last_week",
+            "this_month", "last_month", "this_quarter", "last_quarter",
+            "this_year", "last_year", "last_7_days", "last_30_days",
+            "all_time", "custom"
+          ]
+        },
+        {"type": "null"}
+      ]
+    },
     "comparePreviousPeriod": {"type": "boolean"},
     "compareSpaces": {"type": "boolean"},
     "comparisonStartDateKey": {
       "anyOf": [{"type": "string"}, {"type": "null"}]
     },
     "comparisonEndDateKey": {
+      "anyOf": [{"type": "string"}, {"type": "null"}]
+    },
+    "minAmount": {
+      "anyOf": [{"type": "number"}, {"type": "null"}]
+    },
+    "maxAmount": {
+      "anyOf": [{"type": "number"}, {"type": "null"}]
+    },
+    "noteQuery": {
       "anyOf": [{"type": "string"}, {"type": "null"}]
     },
     "includeComparison": {"type": "boolean"},

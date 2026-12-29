@@ -56,7 +56,10 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
       currencyCode: context.currencyCode,
     );
     if (_isAggregateIntent(normalized) ||
-        (amount == null && _looksLikeBareAggregateQuery(normalized))) {
+        (amount == null && _looksLikeBareAggregateQuery(normalized)) ||
+        (amount != null &&
+            _looksLikeBareAggregateQuery(normalized) &&
+            _looksLikeQueryNotAdd(normalized, trimmed, context))) {
       return _parseAggregate(trimmed, normalized, context);
     }
     if (_isAddIntent(normalized) || amount != null) {
@@ -174,6 +177,65 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
       return true;
     }
     return normalized.endsWith('?') || normalized.endsWith('؟');
+  }
+
+  bool _looksLikeQueryNotAdd(
+    String normalized,
+    String rawInput,
+    AiContext context,
+  ) {
+    final strongQuery = _matchesAnyPhrase(normalized, const <String>[
+      'how much',
+      'how many',
+      'what did i spend',
+      'what did i earn',
+      'total',
+      'sum',
+      'average',
+      'avg',
+      'count',
+      'breakdown',
+      'compare',
+      'show',
+      'list',
+      'find',
+      'search',
+      'highest',
+      'lowest',
+      'top',
+      'over',
+      'above',
+      'under',
+      'below',
+      'more than',
+      'less than',
+      'between',
+      'فوق',
+      'اكتر من',
+      'اكثر من',
+      'اقل من',
+      'تحت',
+      'قارن',
+      'اعرض',
+      'عرض',
+      'وريني',
+      'اجمالي',
+      'متوسط',
+      'حسب',
+      'لكل',
+    ]);
+    if (strongQuery) {
+      return true;
+    }
+    if (_isAddIntent(normalized)) {
+      return false;
+    }
+    return BilingualParser.extractDateRange(rawInput, context.now) != null ||
+        BilingualParser.extractAmountBounds(
+              rawInput,
+              currencyCode: context.currencyCode,
+            ) !=
+            null;
   }
 
   bool _looksLikeBareAggregateQuery(String normalized) {
@@ -477,8 +539,12 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
     final effectiveRange =
         dateRange?.range ??
         (metric == AiAggregateMetric.balance
-            ? const AiDateRange(labelEn: 'All time', labelAr: 'كل الوقت')
-            : BilingualParser.defaultMonthRange(context.now));
+            ? const AiDateRange(
+                labelEn: 'All time',
+                labelAr: 'كل الوقت',
+                periodCode: 'all_time',
+              )
+            : null);
 
     final account = _resolveAccount(normalized, context.accounts);
     final category = _resolveCategory(
@@ -560,6 +626,10 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
           )
         : '';
 
+    final bounds = BilingualParser.extractAmountBounds(
+      rawInput,
+      currencyCode: context.currencyCode,
+    );
     return AiAggregateCommand(
       metric: metric,
       groupBy: groupBy,
@@ -572,6 +642,8 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
         categoryId: category?.id,
         accountId: account?.id,
         dateRange: effectiveRange,
+        minAmountMinor: bounds?.minMinor,
+        maxAmountMinor: bounds?.maxMinor,
         noteQuery: noteQuery.isEmpty ? null : noteQuery,
       ),
       rawInput: rawInput,
@@ -612,8 +684,8 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
     final dateRange =
         comparison?.current ??
         BilingualParser.extractDateRange(rawInput, context.now);
-    final effectiveRange =
-        dateRange?.range ?? BilingualParser.defaultMonthRange(context.now);
+    final effectiveRange = dateRange?.range;
+    final groupBy = _detectGroupBy(normalized);
 
     final includeComparison =
         comparison != null ||
@@ -652,6 +724,10 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
         ? 'all'
         : (explicitSpace?.id ?? categorySpaceId() ?? context.activeSpaceId);
 
+    final bounds = BilingualParser.extractAmountBounds(
+      rawInput,
+      currencyCode: context.currencyCode,
+    );
     return AiReportCommand(
       spaceId: spaceId,
       dateRange: effectiveRange,
@@ -659,6 +735,9 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
       accountId: account?.id,
       categoryId: category?.id,
       type: type,
+      minAmountMinor: bounds?.minMinor,
+      maxAmountMinor: bounds?.maxMinor,
+      groupBy: groupBy,
       includeComparison: includeComparison,
       includeBudgets: includeBudgets,
       rawInput: rawInput,
@@ -893,14 +972,58 @@ class BuiltInFinancialNluEngine implements LocalAiEngine {
       return AiGroupBy.account;
     }
     if (_matchesAnyPhrase(normalized, const <String>[
+      'by year',
+      'per year',
+      'yearly breakdown',
+      'yearly report',
+      'حسب السنه',
+      'لكل سنه',
+      'سنويا',
+    ])) {
+      return AiGroupBy.year;
+    }
+    if (_matchesAnyPhrase(normalized, const <String>[
+      'by quarter',
+      'per quarter',
+      'quarterly breakdown',
+      'quarterly report',
+      'حسب الربع',
+      'لكل ربع',
+      'ربع سنوي',
+    ])) {
+      return AiGroupBy.quarter;
+    }
+    if (_matchesAnyPhrase(normalized, const <String>[
       'by month',
       'monthly',
       'per month',
-      'شهريا',
       'حسب الشهر',
       'لكل شهر',
+      'شهريا',
     ])) {
       return AiGroupBy.month;
+    }
+    if (_matchesAnyPhrase(normalized, const <String>[
+      'by week',
+      'per week',
+      'weekly breakdown',
+      'weekly report',
+      'حسب الاسبوع',
+      'لكل اسبوع',
+      'اسبوعيا',
+    ])) {
+      return AiGroupBy.week;
+    }
+    if (_matchesAnyPhrase(normalized, const <String>[
+      'by day',
+      'per day',
+      'daily breakdown',
+      'daily report',
+      'حسب اليوم',
+      'لكل يوم',
+      'يوميا',
+    ])) {
+      return AiGroupBy.day;
     }
     return AiGroupBy.none;
   }

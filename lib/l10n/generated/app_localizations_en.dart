@@ -1515,6 +1515,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'TinyASR recognizes one language per model. Import the Arabic file for Arabic or the English file for English, and select the matching language explicitly; the VAD helper is bundled.';
 
   @override
+  String get assistantPeriodBreakdown => 'Period breakdown';
+
+  @override
   String get assistantMicPermissionDenied =>
       'Microphone permission is required for voice commands.';
 

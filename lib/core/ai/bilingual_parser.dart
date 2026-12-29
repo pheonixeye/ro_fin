@@ -12,6 +12,18 @@ class ExtractedAmount {
   final String matchedText;
 }
 
+class ExtractedAmountBounds {
+  const ExtractedAmountBounds({
+    this.minMinor,
+    this.maxMinor,
+    required this.matchedText,
+  });
+
+  final int? minMinor;
+  final int? maxMinor;
+  final String matchedText;
+}
+
 class ExtractedDate {
   const ExtractedDate({required this.dateKey, required this.matchedText});
 
@@ -252,6 +264,65 @@ abstract final class BilingualParser {
     return null;
   }
 
+  /// Extracts optional amount-range filters such as "over 100", "under 500"
+  /// or "between 50 and 200" without confusing them with a transaction amount.
+  static ExtractedAmountBounds? extractAmountBounds(
+    String rawInput, {
+    required String currencyCode,
+  }) {
+    final normalized = normalize(rawInput);
+    String? cleanCapture(String value) {
+      final text = value.trim().replaceAll(RegExp(r'[،,.;]+$'), '');
+      return text.isEmpty ? null : text;
+    }
+
+    final between = RegExp(
+      r'\bbetween\s+(.{1,32}?)\s+and\s+(.{1,32}?)(?=\s+(?:on|in|for|last|this|previous|past|from|to|by|per|since|until|over|above|under|below)\b|$)',
+    ).firstMatch(normalized);
+    if (between != null) {
+      final left = extractAmount(
+        cleanCapture(between.group(1)!) ?? '',
+        currencyCode: currencyCode,
+      );
+      final right = extractAmount(
+        cleanCapture(between.group(2)!) ?? '',
+        currencyCode: currencyCode,
+      );
+      if (left != null && right != null) {
+        final min = math.min(left.amountMinor, right.amountMinor);
+        final max = math.max(left.amountMinor, right.amountMinor);
+        return ExtractedAmountBounds(
+          minMinor: min,
+          maxMinor: max,
+          matchedText: between.group(0)!,
+        );
+      }
+    }
+
+    final over = RegExp(
+      r'(?:\b(?:over|above|more than|greater than|at least)\s+|(?:اكتر من|اكثر من|فوق|اعلي من|اعلى من)\s+)(.{1,28}?)(?=\s+(?:on|in|for|last|this|previous|past|from|to|by|per|since|until|and)\b|\s|$)',
+    ).firstMatch(normalized);
+    final under = RegExp(
+      r'(?:\b(?:under|below|less than|up to|at most)\s+|(?:اقل من|تحت|حتي|حتى)\s+)(.{1,28}?)(?=\s+(?:on|in|for|last|this|previous|past|from|to|by|per|since|until|and)\b|\s|$)',
+    ).firstMatch(normalized);
+    final overText = over == null ? null : cleanCapture(over.group(1)!);
+    final underText = under == null ? null : cleanCapture(under.group(1)!);
+    final overAmount = overText == null
+        ? null
+        : extractAmount(overText, currencyCode: currencyCode);
+    final underAmount = underText == null
+        ? null
+        : extractAmount(underText, currencyCode: currencyCode);
+    if (overAmount != null || underAmount != null) {
+      return ExtractedAmountBounds(
+        minMinor: overAmount?.amountMinor,
+        maxMinor: underAmount?.amountMinor,
+        matchedText: (over ?? under)?.group(0) ?? '',
+      );
+    }
+    return null;
+  }
+
   static bool _startsWithMonthName(String text) {
     for (final name in _monthNames.keys) {
       if (text == name || text.startsWith('$name ')) {
@@ -437,6 +508,7 @@ abstract final class BilingualParser {
             endDateKey: key,
             labelEn: 'Today',
             labelAr: 'اليوم',
+            periodCode: 'today',
           ),
           matchedText: phrase,
         );
@@ -453,6 +525,7 @@ abstract final class BilingualParser {
             endDateKey: key,
             labelEn: 'Yesterday',
             labelAr: 'أمس',
+            periodCode: 'yesterday',
           ),
           matchedText: phrase,
         );
@@ -546,6 +619,11 @@ abstract final class BilingualParser {
             endDateKey: dateKey(now),
             labelEn: 'Last $count days',
             labelAr: 'آخر $count أيام',
+            periodCode: count == 7
+                ? 'last_7_days'
+                : count == 30
+                ? 'last_30_days'
+                : null,
           ),
           matchedText: daysMatch.group(0)!,
         );
@@ -581,9 +659,17 @@ abstract final class BilingualParser {
     for (final phrase in <String>[
       'last week',
       'previous week',
+      'past week',
+      'the past week',
+      'the last week',
+      'week ago',
       'الاسبوع الماضي',
       'الاسبوع اللي فات',
       'الاسبوع الفائت',
+      'الاسبوع السابق',
+      'الاسبوع الاخير',
+      'اخر اسبوع',
+      'الاسبوع المنصرم',
     ]) {
       if (normalized.contains(phrase)) {
         final startOfThisWeek = _startOfWeek(now);
@@ -595,19 +681,26 @@ abstract final class BilingualParser {
             endDateKey: dateKey(end),
             labelEn: 'Last week',
             labelAr: 'الأسبوع الماضي',
+            periodCode: 'last_week',
           ),
           matchedText: phrase,
         );
       }
     }
 
-    // This week
+    // This week (including "weekly report" aliases)
     for (final phrase in <String>[
       'this week',
       'current week',
+      'weekly',
+      'this weekly',
       'هذا الاسبوع',
       'الاسبوع ده',
       'الاسبوع الحالي',
+      'الاسبوع دا',
+      'هالاسبوع',
+      'اسبوعي',
+      'اسبوعيه',
     ]) {
       if (normalized.contains(phrase)) {
         final start = _startOfWeek(now);
@@ -617,6 +710,7 @@ abstract final class BilingualParser {
             endDateKey: dateKey(now),
             labelEn: 'This week',
             labelAr: 'هذا الأسبوع',
+            periodCode: 'this_week',
           ),
           matchedText: phrase,
         );
@@ -628,10 +722,15 @@ abstract final class BilingualParser {
       'last month',
       'previous month',
       'past month',
+      'the last month',
+      'the past month',
       'الشهر الماضي',
       'الشهر السابق',
       'الشهر اللي فات',
       'الشهر الفائت',
+      'الشهر الاخير',
+      'اخر شهر',
+      'الشهر المنصرم',
     ]) {
       if (normalized.contains(phrase)) {
         final target = DateTime(now.year, now.month - 1);
@@ -643,19 +742,25 @@ abstract final class BilingualParser {
             labelEn: _safeFormatMonthKey(key, 'en'),
             labelAr: _safeFormatMonthKey(key, 'ar'),
             monthKey: key,
+            periodCode: 'last_month',
           ),
           matchedText: phrase,
         );
       }
     }
 
-    // This month
+    // This month (including "monthly report" aliases)
     for (final phrase in <String>[
       'this month',
       'current month',
+      'monthly',
       'هذا الشهر',
       'الشهر ده',
       'الشهر الحالي',
+      'الشهر دا',
+      'هالشهر',
+      'شهري',
+      'شهريه',
     ]) {
       if (normalized.contains(phrase)) {
         final key = monthKey(now);
@@ -666,6 +771,7 @@ abstract final class BilingualParser {
             labelEn: _safeFormatMonthKey(key, 'en'),
             labelAr: _safeFormatMonthKey(key, 'ar'),
             monthKey: key,
+            periodCode: 'this_month',
           ),
           matchedText: phrase,
         );
@@ -680,7 +786,11 @@ abstract final class BilingualParser {
       'السنه الماضيه',
       'السنه السابقه',
       'السنه اللي فاتت',
+      'السنه الاخيره',
+      'اخر سنه',
       'العام الماضي',
+      'العام السابق',
+      'العام اللي فات',
     ]) {
       if (normalized.contains(phrase)) {
         final year = now.year - 1;
@@ -690,20 +800,25 @@ abstract final class BilingualParser {
             endDateKey: '$year-12-31',
             labelEn: '$year',
             labelAr: '$year',
+            periodCode: 'last_year',
           ),
           matchedText: phrase,
         );
       }
     }
 
-    // This year
+    // This year (including "annual"/"yearly report" aliases)
     for (final phrase in <String>[
       'this year',
       'current year',
+      'annual',
+      'yearly',
       'هذه السنه',
       'السنه دي',
       'العام الحالي',
       'السنه الحاليه',
+      'سنوي',
+      'سنويه',
     ]) {
       if (normalized.contains(phrase)) {
         final year = now.year;
@@ -713,6 +828,7 @@ abstract final class BilingualParser {
             endDateKey: '$year-12-31',
             labelEn: '$year',
             labelAr: '$year',
+            periodCode: 'this_year',
           ),
           matchedText: phrase,
         );
@@ -731,7 +847,11 @@ abstract final class BilingualParser {
     ]) {
       if (normalized.contains(phrase)) {
         return ExtractedDateRange(
-          range: const AiDateRange(labelEn: 'All time', labelAr: 'كل الوقت'),
+          range: const AiDateRange(
+            labelEn: 'All time',
+            labelAr: 'كل الوقت',
+            periodCode: 'all_time',
+          ),
           matchedText: phrase,
         );
       }
@@ -955,7 +1075,12 @@ abstract final class BilingualParser {
       return DateTime(year, (quarter - 1) * 3 + 1, 1);
     }
 
-    AiDateRange makeRange(int year, int quarter, String matched) {
+    AiDateRange makeRange(
+      int year,
+      int quarter,
+      String matched, {
+      String? periodCode,
+    }) {
       final start = quarterStart(year, quarter);
       final end = DateTime(year, quarter * 3 + 1, 0);
       return AiDateRange(
@@ -963,20 +1088,23 @@ abstract final class BilingualParser {
         endDateKey: dateKey(end),
         labelEn: 'Q$quarter $year',
         labelAr: 'الربع $quarter $year',
+        periodCode: periodCode ?? '$year-Q$quarter',
       );
     }
 
     for (final phrase in <String>[
       'this quarter',
       'current quarter',
+      'quarterly',
       'هذا الربع',
       'الربع الحالي',
       'الربع ده',
+      'ربع سنوي',
     ]) {
       if (_containsWordOrPhrase(normalized, phrase)) {
         final q = ((now.month - 1) ~/ 3) + 1;
         return ExtractedDateRange(
-          range: makeRange(now.year, q, phrase),
+          range: makeRange(now.year, q, phrase, periodCode: 'this_quarter'),
           matchedText: phrase,
         );
       }
@@ -993,7 +1121,12 @@ abstract final class BilingualParser {
         final prevQuarter = currentQuarter == 1 ? 4 : currentQuarter - 1;
         final prevYear = currentQuarter == 1 ? now.year - 1 : now.year;
         return ExtractedDateRange(
-          range: makeRange(prevYear, prevQuarter, phrase),
+          range: makeRange(
+            prevYear,
+            prevQuarter,
+            phrase,
+            periodCode: 'last_quarter',
+          ),
           matchedText: phrase,
         );
       }
@@ -1166,6 +1299,53 @@ abstract final class BilingualParser {
     );
   }
 
+  static const List<String> canonicalPeriodCodes = <String>[
+    'today',
+    'yesterday',
+    'this_week',
+    'last_week',
+    'this_month',
+    'last_month',
+    'this_quarter',
+    'last_quarter',
+    'this_year',
+    'last_year',
+    'last_7_days',
+    'last_30_days',
+    'all_time',
+    'custom',
+  ];
+
+  /// Resolves a canonical period code emitted by the local LLM into the same
+  /// deterministic date range the built-in parser would produce.
+  static ExtractedDateRange? extractCanonicalPeriod(String code, DateTime now) {
+    final normalized = code
+        .trim()
+        .toLowerCase()
+        .replaceAll('-', '_')
+        .replaceAll(' ', '_');
+    final phrase = switch (normalized) {
+      'today' => 'today',
+      'yesterday' => 'yesterday',
+      'this_week' || 'weekly' => 'this week',
+      'last_week' || 'previous_week' || 'past_week' => 'last week',
+      'this_month' || 'monthly' => 'this month',
+      'last_month' || 'previous_month' || 'past_month' => 'last month',
+      'this_quarter' || 'quarterly' => 'this quarter',
+      'last_quarter' || 'previous_quarter' => 'last quarter',
+      'this_year' || 'yearly' || 'annual' => 'this year',
+      'last_year' || 'previous_year' => 'last year',
+      'last_7_days' || 'last_7_day' => 'last 7 days',
+      'last_30_days' || 'last_30_day' => 'last 30 days',
+      'all_time' || 'ever' => 'all time',
+      _ => null,
+    };
+    if (phrase == null) {
+      return null;
+    }
+    return extractDateRange(phrase, now);
+  }
+
   static AiDateRange defaultMonthRange(DateTime now) {
     final key = monthKey(now);
     return AiDateRange(
@@ -1174,6 +1354,8 @@ abstract final class BilingualParser {
       labelEn: _safeFormatMonthKey(key, 'en'),
       labelAr: _safeFormatMonthKey(key, 'ar'),
       monthKey: key,
+      periodCode: 'this_month',
+      source: AiPeriodSource.defaultFallback,
     );
   }
 

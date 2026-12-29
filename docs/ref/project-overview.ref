@@ -1,6 +1,6 @@
 # Fahim Afandi (Rofin) — project overview and change log
 
-- Updated: 2026-12-29
+- Updated: 2026-12-30
 - Base commit: `bcded94` (`master`) plus TinyASR integration changes
 - Status: core finance app complete; offline assistant, voice input, floating
   quick assistant, and local-LLM runtime implemented. The 2026-12-27 fixes are
@@ -102,10 +102,14 @@ current flat layout is intentional until the AI phases settle.
 - **Edit in form** opens the normal transaction editor with the parsed draft.
 - Flexible periods: explicit ISO/slash dates, single dates, named month ranges,
   calendar years, quarters, relative `last/previous/past N` days/weeks/months/
-  years, since/until, and arbitrary two-period comparisons. Reports support
-  account/category/type filters and comparison/budget toggles.
-- Aggregate and report cards wrap responsively on narrow screens and show
-  previous-period values/labels.
+  years, since/until, and arbitrary two-period comparisons. Period aliases
+  include last/past/previous week, weekly, monthly, quarterly and annual.
+  Missing periods stay unresolved until execution; an assumed current month is
+  marked in the response and UI.
+- Reports support account/category/type/note filters, min/max amount bounds,
+  day/week/month/quarter/year grouping with zero-filled period breakdowns and
+  comparison/budget toggles. Query cards show exact period bounds; report cards
+  show exact bounds and period breakdown rows; Markdown export includes both.
 - Assistant state is in memory only; conversations are not persisted.
 
 ### Voice
@@ -217,13 +221,13 @@ and flexible date/comparison/report queries.
 
 | Check | State |
 | --- | --- |
-| `fvm flutter analyze` | Clean, verified 2026-12-29 |
-| Test suite | 108 passed, 2 skipped (opt-in LLM and native TinyASR smoke tests without models), verified 2026-12-29 |
+| `fvm flutter analyze` | Clean, verified 2026-12-30 |
+| Test suite | 124 passed, 2 skipped (opt-in LLM and native TinyASR smoke tests without models), verified 2026-12-30 |
 | LLM schema tests | Pass without a model |
 | LLM runtime smoke test | Skipped unless `ROFIN_LLM_MODEL_PATH` is supplied |
 | Release APK (fat) | `app-release.apk`, 185.8 MB, 3 ABIs, built 2026-12-08 |
-| Release APK (arm64) | `app-arm64-v8a-release.apk`, 74.4 MB, built 2026-12-29 — primary sideload artifact |
-| Release APK (armeabi-v7a) | `app-armeabi-v7a-release.apk`, 53.6 MB, built 2026-12-29 — Redmi 9C target |
+| Release APK (arm64) | `app-arm64-v8a-release.apk`, 74.5 MB, built 2026-12-30 — primary sideload artifact |
+| Release APK (armeabi-v7a) | `app-armeabi-v7a-release.apk`, 53.6 MB, built 2026-12-30 — Redmi 9C target |
 | APK permissions | `USE_BIOMETRIC`, `RECORD_AUDIO`, `USE_FINGERPRINT`, `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `RECEIVE_BOOT_COMPLETED`; **no `INTERNET`**; model links use an external-browser intent |
 | 16 KB alignment | `zipalign -c -P 16` passes; arm64 ELF `LOAD` segments are `0x4000` |
 | APK signing | Debug key (`versionName 0.1.0`, `targetSdk 36`) — fine for personal sideload |
@@ -236,10 +240,10 @@ and flexible date/comparison/report queries.
 ### AI correctness
 
 - The compact grounded prompt and tolerant JSON parser are implemented and
-  unit-tested. A fresh LLM smoke run with LFM2.5/Qwen3 is still pending because
-  no GGUF file was attached during this pass; the old extended-case check
-  (`received 5000 salary today`) and prompt token/RSS measurements still need
-  model-assisted confirmation.
+  unit-tested, including deterministic priority and canonical periods. A fresh
+  LLM smoke run with LFM2.5/Qwen3 is still pending because no GGUF file was
+  attached during this pass; model-assisted token/RSS measurements and a
+  golden-set LFM-vs-Qwen comparison still need confirmation.
 - No golden evaluation set yet; voice/LLM accuracy claims remain anecdotal.
 - Hybrid query/report escalation is now covered by deterministic NLU fallback
   and date/filter merging, but on-device latency with a model is unmeasured.
@@ -267,7 +271,7 @@ and flexible date/comparison/report queries.
 - Model distribution (bundle vs import vs asset pack), APK size, ABI gating,
   and the LFM/Qwen license choice are unresolved.
 - The fat APK is large because it contains arm64-v8a, armeabi-v7a, and x86_64.
-  Use `--split-per-abi`; the 2026-12-29 split APKs are 74.4 MB (arm64-v8a),
+  Use `--split-per-abi`; the 2026-12-30 split APKs are 74.5 MB (arm64-v8a),
   53.6 MB (armeabi-v7a), and 74.9 MB (x86_64).
   `libonnxruntime.so` and the llama/ggml libraries dominate the size.
 - The release APK is debug-signed; a personal sideload is fine, but configure a

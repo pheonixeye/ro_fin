@@ -1,6 +1,6 @@
 # Fahim Afandi (Rofin) AI — completion plan
 
-- Updated: 2026-12-29
+- Updated: 2026-12-30
 - Scope: finish the offline assistant and voice feature without cloud calls,
   accounts, or network dependencies.
 - Current state: text commands, deterministic NLU with flexible periods/
@@ -38,7 +38,7 @@ Non-goals:
 | Optional LLM | `fllama_cpp` 1.4.0, schema-constrained JSON, JSON salvage + deterministic date/filter merge, truthful status/last metrics, engine-source badge; enabled by default when model attached | `lib/core/ai/llm/`, `local_llm_adapter.dart`, `assistant_settings_sheet.dart`, `assistant_screen.dart` |
 | Floating assistant | Android overlay bubble + translucent quick panel; toggle in settings; skips app lock prompt; natively persisted and restored on boot/app update; writes still confirmed | `FloatingAssistantService.kt`, `FloatingAssistantBootReceiver.kt`, `MainActivity.kt`, `quick_assistant_host.dart`, `quick_assistant_overlay.dart` |
 | Reports UI | Aggregate/report cards wrap on narrow screens; previous-period values/labels; report screen chart/category rows responsive | `assistant_cards.dart`, `reports_screen.dart` |
-| Tests | 108 passed, 2 skipped (opt-in LLM + native TinyASR smoke without models), 2026-12-29: NLU, executor, schema, flexible queries, quick auth/boot-adjacent UI flows, narrow layouts, TinyASR config/import/FFI | `test/` |
+| Tests | 124 passed, 2 skipped (opt-in LLM + native TinyASR smoke without models), 2026-12-30: NLU, executor, schema, flexible queries, period/prompt/merge fixes, granular report breakdowns, quick auth/boot-adjacent UI flows, narrow layouts, TinyASR config/import/FFI | `test/` |
 
 Important: the default engine is deterministic NLU. The local LLM is an
 optional escalation path, not the product's only parser.
@@ -86,6 +86,12 @@ Done and covered by analyzer/tests/release build:
 - TinyASR added as a lightweight STT choice (Arabic/English model links,
   `.tzf.gz` import/decompression, bundled Silero VAD, Rust native libraries for
   all three Android ABIs, Dart FFI worker isolate, language matching).
+- Period/query/report fixes: expanded relative period aliases and canonical
+  `period` codes, removed month fallback from the prompt and JSON parser,
+  deterministic period/filter/intent priority in hybrid mode, explicit assumed
+  default note, deterministic amount-bound parsing, report note/amount filters
+  from LLM, week/quarter/year groupings, and zero-filled report period
+  breakdowns with exact date bounds in cards and Markdown export.
 - Flexibly expanded query/date/comparison/report support and responsive
   aggregate/report cards with previous-period display.
 - Local LLM enabled by default when a `.gguf` model is attached; truthful

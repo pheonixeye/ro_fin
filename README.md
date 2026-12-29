@@ -71,10 +71,15 @@ and Reports) turns natural Arabic or English into concrete actions:
   net, grouped by category, space, account, month, or day.
 - Compare periods or personal vs business, list matching transactions, and
   generate a shareable summary report.
-- Query flexible periods: explicit dates or months, years, quarters, last N
-  days/weeks/months/years, since/until, and comparisons between two arbitrary
-  periods. Reports accept category/account/type filters and can turn the
-  previous-period comparison or budgets on/off.
+- Query flexible periods: explicit dates or months, years, quarters, days,
+  weeks, last N periods, since/until, and comparisons between two arbitrary
+  periods. Common phrasings such as "last week", "past week", "weekly",
+  "monthly", "quarterly" and "annual" are understood, and "last week" means the
+  previous calendar week while "last 7 days" is rolling. Reports accept
+  category/account/type filters, note/amount filters, and can group by
+  day/week/month/quarter/year with zero-filled period breakdowns. Cards show
+  exact start/end dates and the resolved period breakdown; the previous-period
+  comparison and budgets can be toggled on/off.
 - Show help and examples when a command is not understood.
 
 Writes are never applied silently. The assistant shows a preview card and waits
@@ -230,8 +235,8 @@ assistant query executor (adds, deletes, aggregates, reports), an assistant
 widget flow with a fake voice backend, LLM schema validation, and a smoke test
 of the app shell.
 
-Latest local checks (2026-12-29): `fvm flutter analyze` is clean and the test
-suite reports 108 passed, 2 skipped (the opt-in LLM and native TinyASR smoke
+Latest local checks (2026-12-30): `fvm flutter analyze` is clean and the test
+suite reports 124 passed, 2 skipped (the opt-in LLM and native TinyASR smoke
 tests need model files). The runtime smoke tests are opt-in because they need
 local model files:
 
@@ -291,19 +296,21 @@ lib/
   runtime status (`ready`, no model, missing file, unsupported, disabled by
   build) plus the last run metrics, and every assistant reply shows whether it
   came from the Local LLM or Built-in NLU. Hybrid mode escalates queries and
-  reports to the model, preserves deterministic dates/filters if the model
-  output is incomplete, salvages common malformed JSON, and falls back to NLU
-  if the output is unusable.
+  reports to the model only after deterministic parsing, keeps deterministic
+  dates, filters, and intent authoritative, resolves canonical period
+  codes, salvages common malformed JSON, and falls back to NLU if the output is
+  unusable. Missing periods are no longer silently replaced with a month in the
+  prompt or JSON parser; the executor marks an assumed current month explicitly.
 - Release builds are debug-signed. The arm64 sideload APK is ~74 MB; the fat
   APK is larger because it carries three ABIs. Native ONNX, TinyASR, and
   llama/ggml libraries dominate the size.
-- The 2026-12-29 release check confirmed no `INTERNET` permission, only
+- The 2026-12-30 release check confirmed no `INTERNET` permission, only
   `USE_BIOMETRIC` / `RECORD_AUDIO` / `USE_FINGERPRINT` plus
   `SYSTEM_ALERT_WINDOW` / `FOREGROUND_SERVICE` /
   `FOREGROUND_SERVICE_SPECIAL_USE` / `RECEIVE_BOOT_COMPLETED` for the optional
   floating assistant, 16 KB ZIP alignment, and 16 KB ELF `LOAD` alignment in
   the arm64 and TinyASR native libraries. Split release APKs: arm64-v8a
-  74.4 MB, armeabi-v7a 53.6 MB, x86_64 74.9 MB. Model download links use an
+  74.5 MB, armeabi-v7a 53.6 MB, x86_64 74.9 MB. Model download links use an
   external-browser intent and add no network permission.
 - The floating bubble, translucent quick panel, microphone capture, and offline
   voice pipeline were validated in debug on a Redmi 9C (Android 10,

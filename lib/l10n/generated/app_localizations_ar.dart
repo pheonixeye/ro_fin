@@ -1507,6 +1507,9 @@ class AppLocalizationsAr extends AppLocalizations {
       'يتعرف TinyASR على لغة واحدة لكل نموذج. استورد ملف العربية للعربية أو ملف الإنجليزية للإنجليزية، واختر اللغة المطابقة صراحةً؛ ملف VAD مضمّن.';
 
   @override
+  String get assistantPeriodBreakdown => 'تفصيل الفترة';
+
+  @override
   String get assistantMicPermissionDenied =>
       'يلزم إذن الميكروفون لاستخدام الأوامر الصوتية.';
 

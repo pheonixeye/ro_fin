@@ -441,6 +441,11 @@ abstract final class FinancialQueryExecutor {
       ),
     };
 
+    if (filter.dateRange == null) {
+      msgEn = '$msgEn No period was specified; assumed ${range.labelEn}.';
+      msgAr = '$msgAr لم تُحدد فترة؛ تم افتراض ${range.labelAr}.';
+    }
+
     if (previousPeriodMinor != null) {
       final prevLabelEn = previousPeriodLabelEn ?? 'previous period';
       final prevLabelAr = previousPeriodLabelAr ?? 'الفترة السابقة';
@@ -465,6 +470,8 @@ abstract final class FinancialQueryExecutor {
         currencyCode: currencyCode,
         periodLabelEn: range.labelEn,
         periodLabelAr: range.labelAr,
+        periodStartDateKey: range.startDateKey,
+        periodEndDateKey: range.endDateKey,
         spaceLabelEn: spaceLabel.en,
         spaceLabelAr: spaceLabel.ar,
         totalMinor: command.metric == AiAggregateMetric.compare
@@ -511,6 +518,9 @@ abstract final class FinancialQueryExecutor {
         type: command.type,
         accountId: command.accountId,
         categoryId: command.categoryId,
+        noteQuery: command.noteQuery,
+        minAmountMinor: command.minAmountMinor,
+        maxAmountMinor: command.maxAmountMinor,
       ),
       accounts: accounts,
       categories: categories,
@@ -560,7 +570,11 @@ abstract final class FinancialQueryExecutor {
       range: range,
     );
 
-    final targetMonthKey = range.monthKey ?? monthKey(now);
+    final targetMonthKey =
+        range.monthKey ??
+        (range.startDateKey != null
+            ? monthKey(parseDateKey(range.startDateKey!))
+            : monthKey(now));
     final hasFilters =
         command.categoryId != null ||
         command.accountId != null ||
@@ -593,6 +607,9 @@ abstract final class FinancialQueryExecutor {
             type: command.type,
             accountId: command.accountId,
             categoryId: command.categoryId,
+            noteQuery: command.noteQuery,
+            minAmountMinor: command.minAmountMinor,
+            maxAmountMinor: command.maxAmountMinor,
           ),
           accounts: accounts,
           categories: categories,
@@ -608,9 +625,17 @@ abstract final class FinancialQueryExecutor {
       }
     }
 
+    final periodBreakdown = _buildPeriodBreakdown(
+      matched: matched,
+      range: range,
+      groupBy: command.groupBy,
+    );
+
     final report = AiFinancialReport(
       periodLabelEn: range.labelEn,
       periodLabelAr: range.labelAr,
+      periodStartDateKey: range.startDateKey,
+      periodEndDateKey: range.endDateKey,
       spaceId: spaceId,
       spaceLabelEn: spaceLabel.en,
       spaceLabelAr: spaceLabel.ar,
@@ -629,6 +654,8 @@ abstract final class FinancialQueryExecutor {
       previousExpenseMinor: prevExpense,
       previousPeriodLabelEn: prevLabelEn,
       previousPeriodLabelAr: prevLabelAr,
+      groupBy: command.groupBy,
+      periodBreakdown: periodBreakdown,
     );
 
     final netEn = formatMoney(report.netMinor, currencyCode, locale: 'en_US');
@@ -657,13 +684,19 @@ abstract final class FinancialQueryExecutor {
     final filterAr = filterPartsAr.isEmpty
         ? ''
         : ' مصفى حسب ${filterPartsAr.join(' / ')}';
+    final defaultNoteEn = command.dateRange == null
+        ? ' No period was specified; assumed ${range.labelEn}.'
+        : '';
+    final defaultNoteAr = command.dateRange == null
+        ? ' لم تُحدد فترة؛ تم افتراض ${range.labelAr}.'
+        : '';
 
     return AiExecutionResult(
       command: command,
       messageEn:
-          'Generated ${spaceLabel.en} report for ${range.labelEn}$filterEn (${matched.length} transactions, net $netEn).',
+          'Generated ${spaceLabel.en} report for ${range.labelEn}$filterEn (${matched.length} transactions, net $netEn).$defaultNoteEn',
       messageAr:
-          'تم إنشاء تقرير ${spaceLabel.ar} لفترة ${range.labelAr}$filterAr (${matched.length} معاملة، الصافي $netAr).',
+          'تم إنشاء تقرير ${spaceLabel.ar} لفترة ${range.labelAr}$filterAr (${matched.length} معاملة، الصافي $netAr).$defaultNoteAr',
       payload: AiReportPayload(report: report),
     );
   }
@@ -825,6 +858,9 @@ abstract final class FinancialQueryExecutor {
         AiGroupBy.account => txn.accountId,
         AiGroupBy.month =>
           txn.dateKey.length >= 7 ? txn.dateKey.substring(0, 7) : txn.dateKey,
+        AiGroupBy.week => _periodBucketKeyForTxn(txn, AiGroupBy.week),
+        AiGroupBy.quarter => _periodBucketKeyForTxn(txn, AiGroupBy.quarter),
+        AiGroupBy.year => _periodBucketKeyForTxn(txn, AiGroupBy.year),
         AiGroupBy.day => txn.dateKey,
         AiGroupBy.none => txn.categoryId ?? 'uncategorized',
       };
@@ -879,6 +915,32 @@ abstract final class FinancialQueryExecutor {
             amountMinor: entry.value,
             count: counts[id] ?? 0,
           );
+        case AiGroupBy.week:
+          final meta = _periodBucketMeta(id, AiGroupBy.week);
+          return AiBreakdownItem(
+            id: id,
+            labelEn: meta.labelEn,
+            labelAr: meta.labelAr,
+            amountMinor: entry.value,
+            count: counts[id] ?? 0,
+          );
+        case AiGroupBy.quarter:
+          final meta = _periodBucketMeta(id, AiGroupBy.quarter);
+          return AiBreakdownItem(
+            id: id,
+            labelEn: meta.labelEn,
+            labelAr: meta.labelAr,
+            amountMinor: entry.value,
+            count: counts[id] ?? 0,
+          );
+        case AiGroupBy.year:
+          return AiBreakdownItem(
+            id: id,
+            labelEn: id,
+            labelAr: id,
+            amountMinor: entry.value,
+            count: counts[id] ?? 0,
+          );
         case AiGroupBy.category:
         case AiGroupBy.none:
           final c = categoriesById[id];
@@ -892,9 +954,193 @@ abstract final class FinancialQueryExecutor {
             iconKey: c?.iconKey,
           );
       }
-    }).toList()..sort((a, b) => b.amountMinor.compareTo(a.amountMinor));
+    }).toList();
+    if (_isTimeGroup(groupBy)) {
+      items.sort((a, b) => a.id.compareTo(b.id));
+    } else {
+      items.sort((a, b) => b.amountMinor.compareTo(a.amountMinor));
+    }
 
     return items;
+  }
+
+  static bool _isTimeGroup(AiGroupBy groupBy) {
+    return groupBy == AiGroupBy.day ||
+        groupBy == AiGroupBy.week ||
+        groupBy == AiGroupBy.month ||
+        groupBy == AiGroupBy.quarter ||
+        groupBy == AiGroupBy.year;
+  }
+
+  static DateTime _startOfWeekDate(DateTime date) {
+    final diff = date.weekday - DateTime.monday;
+    return DateTime(date.year, date.month, date.day - diff);
+  }
+
+  static String _periodBucketKeyForTxn(Txn txn, AiGroupBy groupBy) {
+    final date = parseDateKey(txn.dateKey);
+    return switch (groupBy) {
+      AiGroupBy.day => txn.dateKey,
+      AiGroupBy.week => dateKey(_startOfWeekDate(date)),
+      AiGroupBy.month => monthKey(date),
+      AiGroupBy.quarter => '${date.year}-Q${((date.month - 1) ~/ 3) + 1}',
+      AiGroupBy.year => '${date.year}',
+      _ => txn.dateKey,
+    };
+  }
+
+  static ({String key, String labelEn, String labelAr}) _periodBucketMeta(
+    String key,
+    AiGroupBy groupBy,
+  ) {
+    switch (groupBy) {
+      case AiGroupBy.day:
+        return (
+          key: key,
+          labelEn: formatDateKey(key, 'en'),
+          labelAr: formatDateKey(key, 'ar'),
+        );
+      case AiGroupBy.week:
+        return (
+          key: key,
+          labelEn: 'Week of ${formatDateKey(key, 'en')}',
+          labelAr: 'أسبوع ${formatDateKey(key, 'ar')}',
+        );
+      case AiGroupBy.month:
+        return (
+          key: key,
+          labelEn: formatMonthKey(key, 'en'),
+          labelAr: formatMonthKey(key, 'ar'),
+        );
+      case AiGroupBy.quarter:
+        final parts = key.split('-Q');
+        if (parts.length == 2) {
+          return (
+            key: key,
+            labelEn: 'Q${parts[1]} ${parts[0]}',
+            labelAr: 'الربع ${parts[1]} ${parts[0]}',
+          );
+        }
+        return (key: key, labelEn: key, labelAr: key);
+      case AiGroupBy.year:
+        return (key: key, labelEn: key, labelAr: key);
+      default:
+        return (key: key, labelEn: key, labelAr: key);
+    }
+  }
+
+  static List<({String key, String labelEn, String labelAr})> _periodBucketKeys(
+    AiDateRange range,
+    AiGroupBy groupBy,
+  ) {
+    if (!_isTimeGroup(groupBy) ||
+        range.startDateKey == null ||
+        range.endDateKey == null) {
+      return const [];
+    }
+    final start = parseDateKey(range.startDateKey!);
+    final end = parseDateKey(range.endDateKey!);
+    if (start.isAfter(end)) {
+      return const [];
+    }
+    final keys = <String>[];
+    switch (groupBy) {
+      case AiGroupBy.day:
+        var day = start;
+        while (!day.isAfter(end) && keys.length <= 400) {
+          keys.add(dateKey(day));
+          day = addDays(day, 1);
+        }
+      case AiGroupBy.week:
+        var week = _startOfWeekDate(start);
+        final lastWeek = _startOfWeekDate(end);
+        while (!week.isAfter(lastWeek) && keys.length <= 120) {
+          keys.add(dateKey(week));
+          week = addDays(week, 7);
+        }
+      case AiGroupBy.month:
+        var year = start.year;
+        var month = start.month;
+        while ((year < end.year || (year == end.year && month <= end.month)) &&
+            keys.length <= 120) {
+          keys.add('$year-${month.toString().padLeft(2, '0')}');
+          month++;
+          if (month > 12) {
+            month = 1;
+            year++;
+          }
+        }
+      case AiGroupBy.quarter:
+        var year = start.year;
+        var quarter = ((start.month - 1) ~/ 3) + 1;
+        final endQuarter = ((end.month - 1) ~/ 3) + 1;
+        while ((year < end.year ||
+                (year == end.year && quarter <= endQuarter)) &&
+            keys.length <= 80) {
+          keys.add('$year-Q$quarter');
+          quarter++;
+          if (quarter > 4) {
+            quarter = 1;
+            year++;
+          }
+        }
+      case AiGroupBy.year:
+        for (
+          var year = start.year;
+          year <= end.year && keys.length <= 40;
+          year++
+        ) {
+          keys.add('$year');
+        }
+      default:
+        break;
+    }
+    return keys.map((key) => _periodBucketMeta(key, groupBy)).toList();
+  }
+
+  static List<AiPeriodBreakdown> _buildPeriodBreakdown({
+    required List<Txn> matched,
+    required AiDateRange range,
+    required AiGroupBy groupBy,
+  }) {
+    if (!_isTimeGroup(groupBy)) {
+      return const <AiPeriodBreakdown>[];
+    }
+    final income = <String, int>{};
+    final expense = <String, int>{};
+    final transfer = <String, int>{};
+    final counts = <String, int>{};
+    final keys = <String>{
+      for (final item in _periodBucketKeys(range, groupBy)) item.key,
+    };
+    for (final txn in matched) {
+      final key = _periodBucketKeyForTxn(txn, groupBy);
+      keys.add(key);
+      switch (txn.type) {
+        case TxnType.income:
+          income[key] = (income[key] ?? 0) + txn.amountMinor;
+        case TxnType.expense:
+          expense[key] = (expense[key] ?? 0) + txn.amountMinor;
+        case TxnType.transfer:
+          transfer[key] = (transfer[key] ?? 0) + txn.amountMinor;
+      }
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    final sorted = keys.toList()..sort();
+    return sorted
+        .map((key) {
+          final meta = _periodBucketMeta(key, groupBy);
+          return AiPeriodBreakdown(
+            bucketKey: key,
+            labelEn: meta.labelEn,
+            labelAr: meta.labelAr,
+            incomeMinor: income[key] ?? 0,
+            expenseMinor: expense[key] ?? 0,
+            transferMinor: transfer[key] ?? 0,
+            count: counts[key] ?? 0,
+          );
+        })
+        .toList(growable: false);
   }
 
   static ({String en, String ar}) _spaceLabels(
@@ -922,11 +1168,15 @@ abstract final class FinancialQueryExecutor {
     final buf = StringBuffer();
     final period = report.localizedPeriod(locale);
     final space = report.localizedSpace(locale);
+    final bounds =
+        report.periodStartDateKey != null && report.periodEndDateKey != null
+        ? ' (${report.periodStartDateKey} - ${report.periodEndDateKey})'
+        : '';
 
     buf.writeln(
       isAr ? '# تقرير فهيم افندي المالي' : '# Fahim Afandi Financial Report',
     );
-    buf.writeln('${isAr ? 'الفترة' : 'Period'}: $period');
+    buf.writeln('${isAr ? 'الفترة' : 'Period'}: $period$bounds');
     buf.writeln('${isAr ? 'المساحة' : 'Space'}: $space');
     buf.writeln(
       '${isAr ? 'المعاملات' : 'Transactions'}: ${report.transactionCount}',
@@ -941,6 +1191,20 @@ abstract final class FinancialQueryExecutor {
     buf.writeln(
       '- ${isAr ? 'الصافي' : 'Net Result'}: ${formatMoney(report.netMinor, report.currencyCode, locale: fmtLocale)}',
     );
+
+    if (report.periodBreakdown.isNotEmpty) {
+      buf.writeln('');
+      buf.writeln(isAr ? '## تفصيل الفترة' : '## Period Breakdown');
+      for (final bucket in report.periodBreakdown) {
+        buf.writeln(
+          '- ${bucket.localizedLabel(locale)}: '
+          '${isAr ? 'دخل' : 'Income'} ${formatMoney(bucket.incomeMinor, report.currencyCode, locale: fmtLocale)} | '
+          '${isAr ? 'مصروفات' : 'Expenses'} ${formatMoney(bucket.expenseMinor, report.currencyCode, locale: fmtLocale)} | '
+          '${isAr ? 'صافي' : 'Net'} ${formatMoney(bucket.netMinor, report.currencyCode, locale: fmtLocale)}'
+          ' (${bucket.count})',
+        );
+      }
+    }
 
     if (report.previousIncomeMinor != null ||
         report.previousExpenseMinor != null) {

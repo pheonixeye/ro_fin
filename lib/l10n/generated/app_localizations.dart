@@ -2791,6 +2791,12 @@ abstract class AppLocalizations {
   /// **'TinyASR recognizes one language per model. Import the Arabic file for Arabic or the English file for English, and select the matching language explicitly; the VAD helper is bundled.'**
   String get assistantTinyAsrLanguageHint;
 
+  /// No description provided for @assistantPeriodBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Period breakdown'**
+  String get assistantPeriodBreakdown;
+
   /// No description provided for @assistantMicPermissionDenied.
   ///
   /// In en, this message translates to:

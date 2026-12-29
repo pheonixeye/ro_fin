@@ -593,6 +593,7 @@
   "assistantChange": "Change",
   "assistantPreviousPeriod": "Previous period",
   "assistantTinyAsrLanguageHint": "TinyASR recognizes one language per model. Import the Arabic file for Arabic or the English file for English, and select the matching language explicitly; the VAD helper is bundled.",
+  "assistantPeriodBreakdown": "Period breakdown",
   "assistantMicPermissionDenied": "Microphone permission is required for voice commands.",
   "assistantRecordingTooShort": "Recording was too short. Hold or speak a little longer.",
   "assistantNoSpeechDetected": "Could not recognize any speech. Try speaking clearly or typing.",
